@@ -6,6 +6,7 @@ import { Heart, MessageCircle, Share2, Play, Badge } from "lucide-react";
 import type { ProviderPost } from "@/types";
 import CommentsDialog from "./comments-dialog";
 import ShareModal from "./share-modal";
+import { showRequestError, showResponseError } from "@/lib/request-error-modal";
 
 interface ProviderPostCardProps {
   post: ProviderPost;
@@ -26,8 +27,8 @@ export default function ProviderPostCard({
   const [likeCount, setLikeCount] = useState(post.likes);
 
   const handleLike = async () => {
+    const prevLiked = isLiked;
     try {
-      const prevLiked = isLiked;
       setIsLiked(!prevLiked);
       setLikeCount(prev => prevLiked ? prev - 1 : prev + 1);
       onLike?.();
@@ -41,10 +42,12 @@ export default function ProviderPostCard({
       if (!response.ok) {
         setIsLiked(prevLiked);
         setLikeCount(prev => prevLiked ? prev + 1 : prev - 1);
+        await showResponseError(response, "Failed to update like");
       }
     } catch (e) {
-      console.error(e);
-      setIsLiked(!isLiked);
+      showRequestError(e, "Failed to update like");
+      setIsLiked(prevLiked);
+      setLikeCount((count) => prevLiked ? count + 1 : Math.max(0, count - 1));
     }
   };
 
@@ -94,26 +97,38 @@ export default function ProviderPostCard({
         </div>
 
         {/* Media */}
-        {post.mediaUrl && (
+        {(post.mediaUrls?.length || post.mediaUrl) && (
           <div
-            className="relative bg-black/5 aspect-video overflow-hidden"
+            className="relative bg-black/5 overflow-hidden"
             onMouseEnter={() => setIsHovering(true)}
             onMouseLeave={() => setIsHovering(false)}
           >
-            {post.type === "text" || !post.mediaUrl?.includes(".mp4") && !post.mediaUrl?.includes(".webm") ? (
-              <img
-                src={post.mediaUrl || "/placeholder.svg"}
-                alt="Post content"
-                className="w-full h-full object-cover"
-              />
+            {post.mediaUrls && post.mediaUrls.length > 0 && !(post.type.includes("video")) ? (
+               <div className={`grid gap-1 ${post.mediaUrls.length === 1 ? 'grid-cols-1 aspect-video' : post.mediaUrls.length === 2 ? 'grid-cols-2 aspect-[2/1]' : post.mediaUrls.length === 3 ? 'grid-cols-2 grid-rows-2 aspect-square' : 'grid-cols-2 grid-rows-2 aspect-square'}`}>
+                 {post.mediaUrls.map((url, i) => (
+                   <div key={url} className={`relative block overflow-hidden ${post.mediaUrls!.length === 3 && i === 0 ? 'row-span-2 h-full' : 'h-full'}`}>
+                     <img src={url} alt={`Post content ${i+1}`} className="w-full h-full object-cover" />
+                   </div>
+                 ))}
+               </div>
+            ) : post.type === "text" || (!post.mediaUrl?.includes(".mp4") && !post.mediaUrl?.includes(".webm") && !post.mediaUrl?.includes(".mov")) ? (
+              <div className="aspect-video">
+                <img
+                  src={post.mediaUrl || "/placeholder.svg"}
+                  alt="Post content"
+                  className="w-full h-full object-cover"
+                />
+              </div>
             ) : (
-              <video
-                src={post.mediaUrl}
-                poster={post.mediaThumbnail || ""}
-                className="w-full h-full object-cover bg-black"
-                controls
-                controlsList="nodownload"
-              />
+              <div className="aspect-video">
+                <video
+                  src={post.mediaUrl || ""}
+                  poster={post.mediaThumbnail || ""}
+                  className="w-full h-full object-cover bg-black"
+                  controls
+                  controlsList="nodownload"
+                />
+              </div>
             )}
           </div>
         )}
@@ -168,13 +183,22 @@ export default function ProviderPostCard({
         isOpen={showShare}
         onClose={() => setShowShare(false)}
         postId={post.id}
-        onShare={(platform) => {
+        onShare={async (platform) => {
           setShareCount(prev => prev + 1);
-          fetch(`/api/posts/${post.id}/share`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ platform, userId: "current_user" }) // Backend can get userId from auth token anyway
-          }).catch(console.error);
+          try {
+            const response = await fetch(`/api/posts/${post.id}/share`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ platform, userId: "current_user" }),
+            });
+            if (!response.ok) {
+              setShareCount((count) => count - 1);
+              await showResponseError(response, "Failed to share post");
+            }
+          } catch (error) {
+            setShareCount((count) => count - 1);
+            showRequestError(error, "Failed to share post");
+          }
         }}
       />
     </>

@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import LogoIcon from "@/assets/logo/Artboardwhite.svg"
 import LogoTextWhite from "@/assets/logo/ORUCONNECT WHITE.svg"
 import LogoTextColor from "@/assets/logo/ORUCONNECT.svg"
 import { usePathname } from "next/navigation"
@@ -25,10 +24,12 @@ import {
 } from "lucide-react"
 import { logout } from "@/store/slices/auth-slice"
 import { useRouter } from "next/navigation"
+import { normalizeRole } from "@/lib/roles"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 
 const PROFESSIONAL_MENU = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard/provider" },
-  { icon: Search, label: "Explore Jobs", href: "/dashboard/provider/explore" },
+  { icon: Search, label: "Explore Jobs", href: "/#open-job-requests" },
   { icon: Briefcase, label: "My Jobs", href: "/dashboard/provider/jobs" },
   { icon: FileText, label: "Portfolio & Posts", href: "/dashboard/provider/posts" },
   { icon: Wallet, label: "Earnings", href: "/dashboard/provider/wallet" },
@@ -37,11 +38,11 @@ const PROFESSIONAL_MENU = [
 ]
 
 const USER_MENU = [
-  { icon: LayoutDashboard, label: "My Jobs", href: "/dashboard/client/jobs" },
-  { icon: Briefcase, label: "Post a Job", href: "/dashboard/client/post-job" },
-  { icon: Search, label: "Find Professionals", href: "/providers" },
+  { icon: LayoutDashboard, label: "Overview", href: "/dashboard/client" },
+  { icon: Briefcase, label: "My Jobs", href: "/dashboard/client/jobs" },
+  { icon: Search, label: "Find Professionals", href: "/dashboard/client/providers" },
   { icon: Wallet, label: "Payments", href: "/dashboard/client/wallet" },
-  { icon: Users, label: "Profile", href: "/dashboard/client/profile" },
+  { icon: Settings, label: "Settings", href: "/dashboard/client/settings" },
   { icon: MessageSquare, label: "Messages", href: "/dashboard/client/messages" },
 ]
 
@@ -58,16 +59,26 @@ export function DashboardSidebar() {
   const dispatch = useDispatch()
   const sidebarOpen = useSelector((state: RootState) => state.ui.sidebarOpen)
   const user = useSelector((state: RootState) => state.auth.user)
+  const role = normalizeRole(user?.role)
 
-  const handleLogout = () => {
-    dispatch(logout())
-    router.push("/")
+  const handleLogout = async () => {
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" })
+      if (!response.ok) {
+        await showResponseError(response, "Could not log out")
+      }
+    } catch (error) {
+      showRequestError(error, "Could not log out")
+    } finally {
+      dispatch(logout())
+      router.replace("/auth/login")
+    }
   }
 
-  const isAdmin = ["SUPER_ADMIN", "OPERATIONS_ADMIN", "CATEGORY_ADMIN", "CONTENT_ADMIN", "SUPPORT_ADMIN"].includes(user?.role || "");
+  const isAdmin = ["SUPER_ADMIN", "OPERATIONS_ADMIN", "CATEGORY_ADMIN", "CONTENT_ADMIN", "SUPPORT_ADMIN"].includes(role);
   const currentMenu = isAdmin 
     ? ADMIN_MENU 
-    : user?.role === "PROFESSIONAL" 
+    : role === "PROFESSIONAL"
       ? PROFESSIONAL_MENU 
       : USER_MENU;
 
@@ -88,17 +99,14 @@ export function DashboardSidebar() {
         transition={{ duration: 0.3, ease: "easeInOut" }}
       >
         {/* Logo/Brand */}
-        <div className="p-4 border-b border-sidebar-border flex items-center justify-between h-[73px]">
+        <div className="p-4 border-b border-sidebar-border flex items-center justify-between h-18.5">
           {sidebarOpen && (
             <Link href="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold shrink-0">
-                <Image src={LogoIcon} alt="logo" height={32} width={24}/>
-              </div>
               <div className="dark:hidden block">
-                <Image src={LogoTextColor} alt="OruConnect Logo" height={24} width={115}/>
+                <Image src={LogoTextColor} alt="OruConnect Logo" height={15} width={115}/>
               </div>
               <div className="hidden dark:block">
-                <Image src={LogoTextWhite} alt="OruConnect Logo" height={24} width={115}/>
+                <Image src={LogoTextWhite} alt="OruConnect Logo" height={15} width={115}/>
               </div>
             </Link>
           )}
@@ -114,7 +122,9 @@ export function DashboardSidebar() {
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
           {currentMenu.map((item) => {
             const Icon = item.icon
-            const isActive = pathname ? (pathname === item.href || pathname.startsWith(item.href + "/")) : false
+            const isActive = pathname
+              ? pathname === item.href || (item.href !== "/dashboard/client" && pathname.startsWith(item.href + "/"))
+              : false
 
             return (
               <Link key={item.href} href={item.href} onClick={() => window.innerWidth < 768 && dispatch(toggleSidebar())}>
@@ -122,11 +132,11 @@ export function DashboardSidebar() {
                   className={`flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 ${
                     isActive
                       ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-sm"
+                      : "text-sidebar-foreground hover:bg-primary/12 hover:text-sidebar-accent-foreground hover:shadow-sm"
                   }`}
                   whileHover={{ x: 4 }}
                 >
-                  <Icon className="w-5 h-5 flex-shrink-0" />
+                  <Icon className="w-5 h-5 shrink-0" />
                   {sidebarOpen && <span className="text-sm font-medium">{item.label}</span>}
                 </motion.div>
               </Link>
@@ -146,7 +156,7 @@ export function DashboardSidebar() {
             onClick={handleLogout}
             className="w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
           >
-            <LogOut className="w-4 h-4 flex-shrink-0" />
+            <LogOut className="w-4 h-4 shrink-0" />
             {sidebarOpen && "Logout"}
           </button>
         </div>

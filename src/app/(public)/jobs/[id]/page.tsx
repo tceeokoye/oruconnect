@@ -149,6 +149,43 @@ export default function PublicJobDetailsPage({ params }: { params: Promise<{ id:
                 Completion expected within <span className="text-primary">{job.timeline}</span>
               </p>
             </motion.section>
+
+            {/* Attachments Section */}
+            {(job.videoUrl || (job.attachments && job.attachments.length > 0)) && (
+              <motion.section 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.35 }}
+                className="bg-card border border-border rounded-2xl p-8 space-y-6"
+              >
+                <h3 className="text-xl font-bold border-b border-border pb-4">Attached Files</h3>
+                
+                {job.videoUrl && (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Video Reference</h4>
+                    <div className="rounded-xl overflow-hidden bg-black aspect-video">
+                      <video src={job.videoUrl} controls controlsList="nodownload" className="w-full h-full object-contain" />
+                    </div>
+                  </div>
+                )}
+
+                {job.attachments && job.attachments.length > 0 && (
+                  <div className="space-y-2 pt-4">
+                    <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Images</h4>
+                    <div className={`grid gap-4 ${job.attachments.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                      {job.attachments.map((url: string, index: number) => (
+                        <a key={index} href={url} target="_blank" rel="noopener noreferrer" className="block relative aspect-video rounded-xl overflow-hidden border border-border group">
+                          <img src={url} alt={`Job reference ${index + 1}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+                            <span className="text-white font-medium bg-black/60 px-3 py-1.5 rounded-full text-sm">View Full Screen</span>
+                          </div>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </motion.section>
+            )}
           </div>
 
           {/* Sidebar CTA */}

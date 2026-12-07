@@ -32,7 +32,7 @@ export default function DashboardLayout({
     const interceptor = axios.interceptors.response.use(
       (response) => response,
       (error) => {
-        if (error.response?.status === 401 || error.response?.status === 403) {
+        if (error.response?.status === 401) {
           toast.error("Session expired or unauthorized. Please log in again.");
           dispatch(logout());
           router.push("/auth/login");

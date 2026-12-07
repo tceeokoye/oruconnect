@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { CreditCard, Send, Plus, Eye, EyeOff, Loader2 } from "lucide-react"
+import { Send, Plus, Eye, EyeOff, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 import axios from "axios"
 import Script from "next/script"
 import { Button } from "@/components/ui/button"
@@ -86,13 +88,13 @@ export default function ClientWalletPage() {
                   status: "PAID"
                 })
                 toast.dismiss()
-                toast.success(`₦${Number(depositAmount).toLocaleString()} added successfully to wallet!`)
+                showSuccessModal(`₦${Number(depositAmount).toLocaleString()} added successfully to wallet!`)
                 setShowDeposit(false)
                 setDepositAmount("")
                 fetchWallet()
-              } catch (err: any) {
+              } catch (err) {
                 toast.dismiss()
-                toast.error(err.response?.data?.message || "Failed to verify deposit")
+                showRequestError(err, "Failed to verify deposit")
               }
             } else {
               toast.error("Payment was not successful.")
@@ -163,20 +165,13 @@ export default function ClientWalletPage() {
           {showBalance ? `₦${(wallet?.availableBalance || 0).toLocaleString()}` : "••••••"}
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4 max-w-lg relative z-10">
+        <div className="relative z-10 max-w-xs">
           <button 
             onClick={() => setShowDeposit(true)}
             className="flex items-center justify-center gap-2 px-6 py-3.5 bg-white text-primary rounded-xl hover:bg-white/90 transition-all font-bold shadow-lg hover:shadow-xl hover:-translate-y-1"
           >
             <Plus className="w-5 h-5" />
             Add Funds
-          </button>
-          <button 
-            onClick={() => toast.info("Payment Methods are securely managed by Monnify during your checkout session.")}
-            className="flex items-center justify-center gap-2 px-6 py-3.5 border-2 border-white/20 text-white rounded-xl hover:bg-white/10 transition-all font-bold hover:-translate-y-1"
-          >
-            <CreditCard className="w-5 h-5" />
-            Payment Methods
           </button>
         </div>
       </motion.div>
@@ -256,44 +251,74 @@ export default function ClientWalletPage() {
       <motion.div className="space-y-4 mt-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
         <h2 className="text-xl font-bold">Recent Transactions</h2>
 
-        <div className="space-y-3">
-          {transactions.length === 0 ? (
-            <div className="text-center py-10 bg-card border border-border rounded-lg">
-              <p className="text-muted-foreground">No recent transactions to display</p>
-            </div>
-          ) : (
-            transactions.map((tx) => (
-              <motion.div
-                key={tx._id}
-                whileHover={{ y: -2, scale: 1.005 }}
-                className="bg-card border border-border/40 rounded-xl p-5 flex items-center justify-between hover:shadow-lg transition-all"
-              >
-                <div className="flex-1">
-                  <p className="font-bold text-base">{tx.description}</p>
-                  <div className="flex gap-3 mt-2 items-center">
-                    <p className={`text-xs font-bold px-3 py-1 bg-muted rounded-full ${tx.type === 'credit' ? 'text-green-600 bg-green-500/10' : 'text-red-600 bg-red-500/10'}`}>
-                      {tx.type.toUpperCase()}
-                    </p>
-                    <p className="text-xs text-muted-foreground font-medium flex items-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30 mr-2" />
-                      {new Date(tx.createdAt).toLocaleDateString()}
-                    </p>
-                    <p className="text-xs font-bold text-orange-500 capitalize flex items-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-orange-500 mr-2" />
-                      {tx.status}
-                    </p>
-                  </div>
-                </div>
+        {transactions.length === 0 ? (
+          <div className="text-center py-10 bg-card border border-border rounded-lg">
+            <p className="text-muted-foreground">No recent transactions to display</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <table className="w-full min-w-[880px] text-left text-sm">
+              <thead className="bg-primary text-xs uppercase tracking-wide text-primary-foreground">
+                <tr>
+                  <th scope="col" className="px-5 py-4">Date</th>
+                  <th scope="col" className="px-5 py-4">Transaction ID</th>
+                  <th scope="col" className="px-5 py-4">Transaction</th>
+                  <th scope="col" className="px-5 py-4">Type</th>
+                  <th scope="col" className="px-5 py-4">Status</th>
+                  <th scope="col" className="px-5 py-4 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {transactions.map((tx) => {
+                  const type = String(tx.type || "").toLowerCase()
+                  const status = String(tx.status || "").toLowerCase()
+                  const isOutgoing = ["debit", "withdrawal", "platform_fee"].includes(type)
+                  const amountColor =
+                    status === "failed"
+                      ? "text-destructive"
+                      : isOutgoing
+                        ? "text-foreground"
+                        : "text-secondary"
+                  const statusColor =
+                    status === "failed"
+                      ? "bg-destructive/10 text-destructive"
+                      : status === "completed"
+                        ? "bg-secondary/10 text-secondary"
+                        : status === "pending"
+                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                          : "bg-muted text-muted-foreground"
 
-                <div className="text-right">
-                  <p className={`font-bold text-xl ${tx.type === 'credit' ? "text-green-600" : "text-red-600"}`}>
-                    {tx.type === 'credit' ? "+" : "-"}₦{(tx.amount || 0).toLocaleString()}
-                  </p>
-                </div>
-              </motion.div>
-            ))
-          )}
-        </div>
+                  return (
+                    <tr key={tx.id} className="transition-colors hover:bg-primary/5">
+                      <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+                        {new Date(tx.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-4 font-mono text-xs text-muted-foreground">
+                        {tx.transactionId || tx.id}
+                      </td>
+                      <td className="px-5 py-4 font-semibold">
+                        {tx.description || tx.transactionId || "Transaction"}
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold capitalize text-primary">
+                          {type.replace(/_/g, " ")}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColor}`}>
+                          {status.replace(/_/g, " ")}
+                        </span>
+                      </td>
+                      <td className={`whitespace-nowrap px-5 py-4 text-right font-bold ${amountColor}`}>
+                        {isOutgoing ? "-" : "+"}₦{Number(tx.amount || 0).toLocaleString()}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </motion.div>
     </div>
   )

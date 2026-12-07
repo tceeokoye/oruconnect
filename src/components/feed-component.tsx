@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, MessageCircle, Share2, MoreVertical, Send } from 'lucide-react';
 import axios from 'axios';
+import { showRequestError } from '@/lib/request-error-modal';
 
 interface FeedPost {
   id: string;
@@ -69,7 +70,7 @@ export function FeedComponent({
         action: newLikeState ? 'like' : 'unlike',
       });
     } catch (error) {
-      console.error('Failed to update like:', error);
+      showRequestError(error, 'Failed to update like');
       setLikeHeart((prev) => ({ ...prev, [postId]: isLiked }));
       setLikes((prev) => ({
         ...prev,
@@ -91,7 +92,7 @@ export function FeedComponent({
       // Show notification
       alert('Post link copied to clipboard!');
     } catch (error) {
-      console.error('Failed to share post:', error);
+      showRequestError(error, 'Failed to share post');
     }
   };
 
@@ -112,7 +113,7 @@ export function FeedComponent({
 
       // Refresh comments would go here
     } catch (error) {
-      console.error('Failed to add comment:', error);
+      showRequestError(error, 'Failed to add comment');
     }
   };
 

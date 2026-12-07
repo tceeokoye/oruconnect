@@ -18,11 +18,12 @@ export async function POST(request: NextRequest) {
       categoryId,
       state,
       city,
+      address,
       businessDescription,
       nin,
       ninImage,
-      cacImage,
-      faceImage
+      faceImage,
+      proofOfAddress,
     } = body
 
     if (
@@ -34,9 +35,11 @@ export async function POST(request: NextRequest) {
       !categoryId ||
       !state ||
       !city ||
+      !address ||
       !nin ||
       !ninImage ||
-      !faceImage
+      !faceImage ||
+      !proofOfAddress
     ) {
       return NextResponse.json({ message: "All required fields and verification images must be provided" }, { status: 400 })
     }
@@ -96,10 +99,11 @@ export async function POST(request: NextRequest) {
             phone: businessPhone,
             state,
             city,
+            address,
             nin,
             ninImage,
-            cacImage,
             faceImage,
+            proofOfAddress,
             isVerified: false
           }
         },

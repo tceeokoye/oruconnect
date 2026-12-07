@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, Send, ArrowRight, AlertCircle, CheckCircle } from 'lucide-react';
 import axios from 'axios';
+import { AnimatedSelect } from "@/components/animated-select";
 
 interface HelpTicket {
   _id: string;
@@ -400,7 +401,7 @@ export function HelpCenter({ userId }: HelpCenterProps) {
                     <label className="block text-sm font-semibold text-gray-200 mb-2">
                       Category
                     </label>
-                    <select
+                    <AnimatedSelect
                       value={formData.category}
                       onChange={(e) =>
                         setFormData({ ...formData, category: e.target.value })
@@ -413,14 +414,14 @@ export function HelpCenter({ userId }: HelpCenterProps) {
                       <option value="account">Account</option>
                       <option value="dispute">Dispute</option>
                       <option value="job">Job</option>
-                    </select>
+                    </AnimatedSelect>
                   </div>
 
                   <div>
                     <label className="block text-sm font-semibold text-gray-200 mb-2">
                       Priority
                     </label>
-                    <select
+                    <AnimatedSelect
                       value={formData.priority}
                       onChange={(e) =>
                         setFormData({ ...formData, priority: e.target.value })
@@ -431,7 +432,7 @@ export function HelpCenter({ userId }: HelpCenterProps) {
                       <option value="medium">Medium</option>
                       <option value="high">High</option>
                       <option value="urgent">Urgent</option>
-                    </select>
+                    </AnimatedSelect>
                   </div>
                 </div>
 

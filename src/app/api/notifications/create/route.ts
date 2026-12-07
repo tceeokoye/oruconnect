@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import connectToDB from "@/lib/db";
 import { createAndDeliverNotification } from "@/lib/notification-service";
-import { extractUserId } from "@/lib/validation";
+import { extractUserId } from "@/lib/request-auth";
 
 // Dev helper to create notification (use with care) -- POST { userId, type, title, message }
 export async function POST(request: NextRequest) {
@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
 
     // allow admin or dev only? For simplicity in dev allow when ENV=development
     if (process.env.NODE_ENV !== 'development') {
-      const uid = extractUserId(request);
+      const uid = await extractUserId(request);
       // require admin role check in production
       if (!uid) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }

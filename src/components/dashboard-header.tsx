@@ -1,15 +1,25 @@
 "use client"
 
 import { useDispatch, useSelector } from "react-redux"
+import Link from "next/link"
 import type { RootState } from "@/store"
 import { toggleSidebar } from "@/store/slices/ui-slice"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Search, Menu } from "lucide-react"
 import { NotificationBell } from "@/components/notifications/notification-bell"
+import { normalizeRole } from "@/lib/roles"
 
 export function DashboardHeader() {
   const dispatch = useDispatch()
   const user = useSelector((state: RootState) => state.auth.user)
+  const role = normalizeRole(user?.role)
+  const settingsHref = role === "USER"
+    ? "/dashboard/client/settings"
+    : role === "PROFESSIONAL"
+      ? "/dashboard/provider/profile"
+      : role === "SUPER_ADMIN"
+        ? "/admin/settings"
+        : "/admin/dashboard"
 
   return (
     <header className="border-b border-border bg-background/80 backdrop-blur-xl shadow-sm px-4 md:px-8 py-4 sticky top-0 z-40 transition-all">
@@ -39,13 +49,17 @@ export function DashboardHeader() {
         <div className="flex items-center gap-2 md:gap-4 ml-auto">
           <NotificationBell />
           <ThemeToggle />
-          <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden">
+          <Link
+            href={settingsHref}
+            aria-label="Open account settings"
+            className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
             {user?.profileImage ? (
               <img src={user.profileImage} alt={user?.name || "User"} className="w-full h-full object-cover" />
             ) : (
               <span className="text-sm font-bold text-primary">{user?.name?.charAt(0) || "U"}</span>
             )}
-          </div>
+          </Link>
         </div>
       </div>
     </header>

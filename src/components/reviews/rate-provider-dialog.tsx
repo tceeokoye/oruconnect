@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
 import axios from "axios"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 
 interface RateProviderDialogProps {
   jobRequestId: string
@@ -50,11 +52,11 @@ export function RateProviderDialog({
         quality,
         timeliness,
       })
-      toast.success("Rating submitted successfully!")
+      showSuccessModal("Rating submitted successfully!")
       onSuccess?.()
       onClose()
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to submit rating")
+    } catch (error) {
+      showRequestError(error, "Failed to submit rating")
     } finally {
       setIsSubmitting(false)
     }

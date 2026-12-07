@@ -44,7 +44,7 @@ export default function CategoriesPage() {
   }, []);
 
   const isProvider = user?.role === "PROFESSIONAL";
-  const basePath = isProvider ? "/dashboard/provider/explore" : "/providers";
+  const basePath = isProvider ? "/" : "/providers";
 
   if (!mounted) return null;
 
@@ -112,7 +112,7 @@ export default function CategoriesPage() {
                 whileHover={{ y: -4 }}
                 className="group overflow-hidden rounded-xl border border-border bg-card hover:shadow-lg transition-all duration-300"
               >
-                <Link href={`${basePath}?category=${category.name}`}>
+                <Link href={`${basePath}?category=${encodeURIComponent(category.name)}${isProvider ? "#open-job-requests" : ""}`}>
                   <div className={`${category.bgColor || "bg-primary/5"} p-6 space-y-4`}>
                     <div className="flex items-start justify-between">
                       <div className="w-12 h-12 rounded-lg bg-background/50 flex items-center justify-center">
@@ -156,7 +156,7 @@ export default function CategoriesPage() {
         </p>
         <div className="flex flex-wrap justify-center gap-4">
           <Link
-            href={isProvider ? "/dashboard/provider/explore" : "/dashboard/client/post-job"}
+            href={isProvider ? "/#open-job-requests" : "/dashboard/client/post-job"}
             className="inline-block px-6 py-3 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 transition-colors"
           >
             {isProvider ? "Explore Marketplace" : "Post a Job"}

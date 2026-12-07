@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { verifyAuth } from "@/lib/auth-middleware"
 
 export async function GET(request: NextRequest) {
   try {
@@ -8,6 +9,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status")
 
     let where: any = {}
+    let isOwner = false
     if (providerId) {
       const professional = await prisma.professional.findUnique({
         where: { userId: providerId }
@@ -16,8 +18,15 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ success: true, data: [], posts: [], total: 0, hasMore: false }, { status: 200 })
       }
       where.providerId = professional.id
+      const auth = await verifyAuth(request)
+      isOwner = Boolean(auth.authenticated && auth.user?.userId === professional.userId)
     }
+
+    if (!isOwner) where.status = { not: "draft" }
     if (status) {
+      if (status === "draft" && !isOwner) {
+        return NextResponse.json({ success: false, message: "You are not allowed to view these drafts." }, { status: 403 })
+      }
       where.status = status
     }
 
@@ -45,6 +54,7 @@ export async function GET(request: NextRequest) {
       type: post.type,
       caption: post.caption,
       mediaUrl: post.mediaUrl,
+      mediaUrls: post.mediaUrls,
       mediaThumbnail: post.mediaThumbnail,
       mediaType: post.type.includes("video") ? "video" : "image",
       status: post.status,

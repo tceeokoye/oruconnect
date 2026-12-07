@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 import { headers } from "next/headers";
+import { isSessionTokenActive } from "@/lib/auth-middleware";
 
 export async function GET(request: Request) {
   try {
@@ -13,12 +14,16 @@ export async function GET(request: Request) {
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.split(" ")[1];
       const jwtSecret = process.env.JWT_SECRET || "secret";
+      let decoded: { userId: string; tokenVersion?: number };
       try {
-        const decoded = jwt.verify(token, jwtSecret) as any;
-        userId = decoded.userId;
+        decoded = jwt.verify(token, jwtSecret) as { userId: string; tokenVersion?: number };
       } catch (e) {
         return NextResponse.json({ success: false, message: "Invalid token" }, { status: 401 });
       }
+      if (!(await isSessionTokenActive(decoded.userId, decoded.tokenVersion))) {
+        return NextResponse.json({ success: false, message: "Session expired. Please sign in again." }, { status: 401 });
+      }
+      userId = decoded.userId;
     } else {
       return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }

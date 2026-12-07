@@ -5,6 +5,7 @@ import { useSelector } from "react-redux";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { RootState } from "@/store";
+import { normalizeRole } from "@/lib/roles";
 
 export default function ClientLayout({
   children,
@@ -13,16 +14,17 @@ export default function ClientLayout({
 }) {
   const router = useRouter();
   const user = useSelector((state: RootState) => state.auth.user);
+  const role = normalizeRole(user?.role);
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
-    if (!user || user.role !== "USER") {
+    if (!user || role !== "USER") {
       router.push("/auth/login");
     }
-  }, [user, router]);
+  }, [user, role, router]);
 
-  if (!isMounted || !user) {
+  if (!isMounted || !user || role !== "USER") {
     return null;
   }
 

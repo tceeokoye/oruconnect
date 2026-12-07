@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDB from '@/lib/db';
 import HelpTicket from '@/models/help-ticket';
-import { extractUserId } from '@/lib/validation';
+import { extractUserId } from '@/lib/request-auth';
 
 export async function POST(
   request: NextRequest,
@@ -10,7 +10,7 @@ export async function POST(
   try {
     await connectToDB();
 
-    const userId = extractUserId(request);
+    const userId = await extractUserId(request);
     if (!userId) {
       return NextResponse.json(
         { error: 'Unauthorized' },

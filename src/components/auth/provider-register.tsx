@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
+import { AnimatedSelect } from "@/components/animated-select"
 import { motion } from "framer-motion"
 import { registerSchema, type RegisterFormData } from "@/lib/validation/schemas"
 import { NIGERIAN_STATES } from "@/lib/constants/nigerian-states"
 import { ArrowLeft, ArrowRight, Upload, Loader2, Camera, IdCard, CheckCircle2 } from "lucide-react"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 
 const CATEGORIES = [
   { id: "1", name: "Plumbing" },
@@ -60,7 +62,10 @@ export default function ProviderRegister() {
   const categoryId = watch("categoryId")
   
   // Custom File Uploader logic mapped directly to React-Hook-Form payload
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, fieldName: "ninImage" | "faceImage" | "cacImage") => {
+  const handleFileUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    fieldName: "ninImage" | "faceImage" | "proofOfAddress",
+  ) => {
     const file = e.target.files?.[0]
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
@@ -88,14 +93,13 @@ export default function ProviderRegister() {
       const result = await response.json()
 
       if (response.ok) {
-        toast.success("Registration successful! Check your email to verify your account.")
         setRegisteredEmail(data.email)
         setShowSuccess(true)
       } else {
-        toast.error(result.message || "Registration failed")
+        await showResponseError(response, result.message || "Registration failed")
       }
     } catch (error) {
-      toast.error("An error occurred. Please try again.")
+      showRequestError(error, "Registration failed. Please try again.")
     } finally {
       setIsLoading(false)
     }
@@ -238,9 +242,8 @@ export default function ProviderRegister() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-2">Category</label>
-              <select
-                {...register("categoryId")}
-                onChange={(e) => setSelectedCategory(e.target.value)}
+              <AnimatedSelect
+                {...register("categoryId", { onChange: (e) => setSelectedCategory(e.target.value) })}
                 className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 bg-background"
               >
                 <option value="">Select category</option>
@@ -249,13 +252,13 @@ export default function ProviderRegister() {
                     {cat.name}
                   </option>
                 ))}
-              </select>
+              </AnimatedSelect>
               {errors.categoryId && <p className="text-destructive text-sm mt-1">{errors.categoryId.message}</p>}
             </div>
 
             <div>
               <label className="block text-sm font-medium mb-2">Subcategory</label>
-              <select
+              <AnimatedSelect
                 {...register("subcategoryId")}
                 disabled={!categoryId}
                 className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 bg-background disabled:opacity-50"
@@ -267,16 +270,15 @@ export default function ProviderRegister() {
                       {sub.name}
                     </option>
                   ))}
-              </select>
+              </AnimatedSelect>
               {errors.subcategoryId && <p className="text-destructive text-sm mt-1">{errors.subcategoryId.message}</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-2">State</label>
-                <select
-                  {...register("state")}
-                  onChange={(e) => setSelectedState(e.target.value)}
+                <AnimatedSelect
+                  {...register("state", { onChange: (e) => setSelectedState(e.target.value) })}
                   className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 bg-background"
                 >
                   <option value="">Select state</option>
@@ -285,13 +287,13 @@ export default function ProviderRegister() {
                       {state}
                     </option>
                   ))}
-                </select>
+                </AnimatedSelect>
                 {errors.state && <p className="text-destructive text-sm mt-1">{errors.state.message}</p>}
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-2">City</label>
-                <select
+                <AnimatedSelect
                   {...register("city")}
                   disabled={!selectedState}
                   className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 bg-background disabled:opacity-50"
@@ -303,9 +305,20 @@ export default function ProviderRegister() {
                         {city}
                       </option>
                     ))}
-                </select>
+                </AnimatedSelect>
                 {errors.city && <p className="text-destructive text-sm mt-1">{errors.city.message}</p>}
               </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Street Address</label>
+              <input
+                type="text"
+                placeholder="House number, street, and area"
+                {...register("address")}
+                className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 bg-background"
+              />
+              {errors.address && <p className="text-destructive text-sm mt-1">{errors.address.message}</p>}
             </div>
           </div>
         )}
@@ -376,25 +389,28 @@ export default function ProviderRegister() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">CAC Certificate (Optional Business Docs)</label>
-              <input 
-                type="file" 
-                id="cacImage" 
-                accept="image/*,.pdf" 
-                className="hidden" 
-                onChange={(e) => handleFileUpload(e, "cacImage")} 
+              <label className="block text-sm font-medium mb-2">Proof of Address</label>
+              <input
+                type="file"
+                id="proofOfAddress"
+                accept="image/*,.pdf,application/pdf"
+                className="hidden"
+                onChange={(e) => handleFileUpload(e, "proofOfAddress")}
               />
-              <label 
-                htmlFor="cacImage" 
-                className={`border-2 border-dashed ${watch("cacImage") ? "border-green-500 bg-green-50/10" : "border-border hover:border-primary"} rounded-lg p-4 text-center cursor-pointer transition-colors block`}
+              <label
+                htmlFor="proofOfAddress"
+                className={`border-2 border-dashed ${watch("proofOfAddress") ? "border-green-500 bg-green-50/10" : "border-border hover:border-primary"} rounded-lg p-4 text-center cursor-pointer transition-colors block`}
               >
-                {watch("cacImage") ? (
+                {watch("proofOfAddress") ? (
                   <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-green-500" />
                 ) : (
                   <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
                 )}
-                <p className="text-sm font-medium">{watch("cacImage") ? "CAC Attached" : "Click to upload CAC certificate"}</p>
+                <p className="text-sm font-medium">
+                  {watch("proofOfAddress") ? "Proof of address attached" : "Upload a utility bill or other proof of address"}
+                </p>
               </label>
+              {errors.proofOfAddress && <p className="text-destructive text-sm mt-1">{errors.proofOfAddress.message}</p>}
             </div>
 
             <div className="flex items-center gap-2 pt-2 border-t border-border">

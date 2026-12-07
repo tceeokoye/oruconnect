@@ -119,8 +119,7 @@ export default function AboutPage() {
             </div>
             <h3 className="text-xl font-bold">Strict Verification Process</h3>
             <p className="text-muted-foreground">
-              Every service provider undergoes rigorous verification including NIN validation, CAC registration checks,
-              and location verification.
+              Every service provider undergoes verification including NIN validation, selfie review, and proof-of-address checks.
             </p>
           </motion.div>
 
@@ -178,19 +177,19 @@ export default function AboutPage() {
           viewport={{ once: true }}
         >
           <motion.p variants={itemVariants} className="flex gap-3">
-            <CheckCircle className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
+            <CheckCircle className="w-6 h-6 text-secondary shrink-0 mt-1" />
             <span>Find vetted, verified professionals across all service categories</span>
           </motion.p>
           <motion.p variants={itemVariants} className="flex gap-3">
-            <CheckCircle className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
+            <CheckCircle className="w-6 h-6 text-secondary shrink-0 mt-1" />
             <span>Compare rates, reviews, and ratings to make the best choice</span>
           </motion.p>
           <motion.p variants={itemVariants} className="flex gap-3">
-            <CheckCircle className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
+            <CheckCircle className="w-6 h-6 text-secondary shrink-0 mt-1" />
             <span>Pay securely with guaranteed escrow protection</span>
           </motion.p>
           <motion.p variants={itemVariants} className="flex gap-3">
-            <CheckCircle className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
+            <CheckCircle className="w-6 h-6 text-secondary shrink-0 mt-1" />
             <span>Resolve disputes with transparent mediation</span>
           </motion.p>
         </motion.div>
@@ -215,19 +214,19 @@ export default function AboutPage() {
           viewport={{ once: true }}
         >
           <motion.p variants={itemVariants} className="flex gap-3">
-            <CheckCircle className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
+            <CheckCircle className="w-6 h-6 text-secondary shrink-0 mt-1" />
             <span>Build credibility through verified business status</span>
           </motion.p>
           <motion.p variants={itemVariants} className="flex gap-3">
-            <CheckCircle className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
+            <CheckCircle className="w-6 h-6 text-secondary shrink-0 mt-1" />
             <span>Access a steady stream of qualified leads</span>
           </motion.p>
           <motion.p variants={itemVariants} className="flex gap-3">
-            <CheckCircle className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
+            <CheckCircle className="w-6 h-6 text-secondary shrink-0 mt-1" />
             <span>Secure payments with transparent transaction tracking</span>
           </motion.p>
           <motion.p variants={itemVariants} className="flex gap-3">
-            <CheckCircle className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
+            <CheckCircle className="w-6 h-6 text-secondary shrink-0 mt-1" />
             <span>Grow your business with professional tools and analytics</span>
           </motion.p>
         </motion.div>

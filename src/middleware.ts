@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { normalizeRole } from "@/lib/roles";
 
 // Define protected routes and the roles allowed to access them
 // Prisma Roles: USER, PROFESSIONAL, SUPER_ADMIN, OPERATIONS_ADMIN, CATEGORY_ADMIN, CONTENT_ADMIN, SUPPORT_ADMIN
@@ -68,7 +69,7 @@ export function middleware(request: NextRequest) {
     }
 
     const allowedRoles = roleRouteMap[protectedRoute];
-    const userRole = decoded.role;
+    const userRole = normalizeRole(decoded.role);
 
     if (!allowedRoles.includes(userRole)) {
       return NextResponse.redirect(new URL("/", request.url)); 

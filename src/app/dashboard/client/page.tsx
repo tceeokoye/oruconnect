@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useSelector } from "react-redux"
 import { motion } from "framer-motion"
-import { Calendar, Briefcase, Clock, FileText, Loader2 } from "lucide-react"
+import { Calendar, Briefcase, Clock, FileText, Loader2, Shield, CheckCircle, TrendingUp } from "lucide-react"
 import Link from "next/link"
 import type { RootState } from "@/store"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
@@ -69,8 +69,8 @@ export default function ClientDashboardOverview() {
     <div className="p-6 space-y-8">
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-3xl font-bold text-foreground">Client Dashboard</h1>
-        <p className="text-muted-foreground mt-1">Overview of your bookings and activities</p>
+        <h1 className="text-2xl font-medium text-foreground">Overview</h1>
+        
       </motion.div>
 
       {/* Summary Stats */}

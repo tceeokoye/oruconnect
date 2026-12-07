@@ -1,6 +1,6 @@
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "mongodb"
+  url      = env("MONGODB_URI")
 }
 
 generator client {
@@ -15,6 +15,11 @@ enum Role {
   CATEGORY_ADMIN
   CONTENT_ADMIN
   SUPPORT_ADMIN
+  client
+  provider
+  admin
+  super_admin
+  sub_admin
 }
 
 enum BookingStatus {
@@ -26,20 +31,21 @@ enum BookingStatus {
 }
 
 model User {
-  id            String    @id @default(uuid())
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
   name          String
   email         String    @unique
   password      String
   role          Role      @default(USER)
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
+  createdAt        DateTime  @default(now()) 
+  updatedAt        DateTime  @updatedAt 
   verificationCode    String?
   verificationExpires DateTime?
   phone               String?
   state               String?
   city                String?
-  profileImage        String?   @map("profile_image")
+  profileImage        String?   
   verified            Boolean   @default(false)
+  isApproved          Boolean   @default(true) 
 
   professional  Professional?
   bookings      Booking[]
@@ -65,7 +71,7 @@ model User {
 }
 
 model Category {
-  id          String   @id @default(uuid())
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
   name        String
   slug        String   @unique
   description String?
@@ -77,20 +83,22 @@ model Category {
 }
 
 model Professional {
-  id            String   @id @default(uuid())
-  userId        String   @unique @map("user_id")
-  categoryId    String   @map("category_id")
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String   @unique  @db.ObjectId
+  categoryId    String    @db.ObjectId
   name          String
   phone         String?
   state         String?
   city          String?
   bio           String?
-  profileImage  String?  @map("profile_image")
+  profileImage  String?  
   nin           String?
-  ninImage      String?  @map("nin_image")
-  cacImage      String?  @map("cac_image")
-  faceImage     String?  @map("face_image")
-  isVerified    Boolean  @default(false) @map("is_verified")
+  ninImage      String?  
+  cacImage      String?  
+  faceImage     String?  
+  address       String?
+  proofOfAddress String?
+  isVerified    Boolean  @default(false) 
 
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   category      Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -104,12 +112,12 @@ model Professional {
 }
 
 model Service {
-  id             String       @id @default(uuid())
-  professionalId String       @map("professional_id")
-  categoryId     String       @map("category_id")
+  id             String       @id @default(auto()) @map("_id") @db.ObjectId
+  professionalId String        @db.ObjectId
+  categoryId     String        @db.ObjectId
   title          String
   description    String
-  priceRange     String       @map("price_range")
+  priceRange     String       
 
   professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
   category       Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -119,11 +127,11 @@ model Service {
 }
 
 model PortfolioItem {
-  id             String       @id @default(uuid())
-  professionalId String       @map("professional_id")
+  id             String       @id @default(auto()) @map("_id") @db.ObjectId
+  professionalId String        @db.ObjectId
   title          String
   description    String?
-  mediaUrl       String       @map("media_url")
+  mediaUrl       String       
 
   professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
 
@@ -131,18 +139,18 @@ model PortfolioItem {
 }
 
 model Booking {
-  id            String        @id @default(uuid())
-  serviceId     String        @map("service_id")
-  clientId      String?       @map("client_id")
-  clientName    String        @map("client_name")
+  id            String        @id @default(auto()) @map("_id") @db.ObjectId
+  serviceId     String         @db.ObjectId
+  clientId      String?        @db.ObjectId
+  clientName    String        
   email         String
   phone         String
   budget        String?
   timeline      String?
   description   String
   status        BookingStatus @default(PENDING)
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  createdAt     DateTime      @default(now()) 
+  updatedAt     DateTime      @updatedAt 
 
   service       Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   client        User?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
@@ -151,11 +159,11 @@ model Booking {
 }
 
 model Notification {
-  id          String   @id @default(uuid())
-  userId      String   @map("user_id")
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String    @db.ObjectId
   content     String
-  isRead      Boolean  @default(false) @map("is_read")
-  createdAt   DateTime @default(now()) @map("created_at")
+  isRead      Boolean  @default(false) 
+  createdAt   DateTime @default(now()) 
 
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -163,12 +171,12 @@ model Notification {
 }
 
 model NotificationPreference {
-  id          String   @id @default(uuid())
-  userId      String   @unique @map("user_id")
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @unique  @db.ObjectId
   email       Boolean  @default(true)
   push        Boolean  @default(true)
   sms         Boolean  @default(false)
-  jobAlerts   Boolean  @default(true) @map("job_alerts")
+  jobAlerts   Boolean  @default(true) 
   messages    Boolean  @default(true)
   marketing   Boolean  @default(false)
   
@@ -177,24 +185,24 @@ model NotificationPreference {
 }
 
 model DeviceToken {
-  id          String   @id @default(uuid())
-  userId      String   @map("user_id")
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String    @db.ObjectId
   token       String   @unique
-  deviceType  String?  @map("device_type")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  deviceType  String?  
+  createdAt   DateTime @default(now()) 
+  updatedAt   DateTime @updatedAt 
 
   user        User     @relation("UserDeviceTokens", fields: [userId], references: [id], onDelete: Cascade)
   @@map("device_tokens")
 }
 
 model Wallet {
-  id               String   @id @default(uuid())
-  userId           String   @unique @map("user_id")
-  availableBalance Float    @default(0.0) @map("available_balance")
-  escrowBalance    Float    @default(0.0) @map("escrow_balance")
-  totalEarned      Float    @default(0.0) @map("total_earned")
-  totalSpent       Float    @default(0.0) @map("total_spent")
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId           String   @unique  @db.ObjectId
+  availableBalance Float    @default(0.0) 
+  escrowBalance    Float    @default(0.0) 
+  totalEarned      Float    @default(0.0) 
+  totalSpent       Float    @default(0.0) 
 
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -202,23 +210,23 @@ model Wallet {
 }
 
 model Transaction {
-  id              String   @id @default(uuid())
-  transactionId   String   @unique @map("transaction_id")
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  transactionId   String   @unique 
   type            String   
-  userId          String   @map("user_id")
-  relatedUserId   String?  @map("related_user_id")
-  jobRequestId    String?  @map("job_request_id")
-  escrowId        String?  @map("escrow_id")
+  userId          String    @db.ObjectId
+  relatedUserId   String?   @db.ObjectId
+  jobRequestId    String?   @db.ObjectId
+  escrowId        String?   @db.ObjectId
   amount          Float
   status          String   @default("pending")
   description     String?
-  paymentMethod   String?  @map("payment_method")
-  paymentReference String? @map("payment_reference")
-  platformFee     Float?   @map("platform_fee")
-  providerAmount  Float?   @map("provider_amount")
+  paymentMethod   String?  
+  paymentReference String? 
+  platformFee     Float?   
+  providerAmount  Float?   
   metadata        Json?
 
-  createdAt       DateTime @default(now()) @map("created_at")
+  createdAt       DateTime @default(now()) 
 
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   escrow          Escrow?  @relation(fields: [escrowId], references: [id], onDelete: SetNull)
@@ -227,20 +235,20 @@ model Transaction {
 }
 
 model Escrow {
-  id              String   @id @default(uuid())
-  jobRequestId    String   @map("job_request_id")
-  clientId        String   @map("client_id")
-  providerId      String   @map("provider_id")
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  jobRequestId    String    @db.ObjectId
+  clientId        String    @db.ObjectId
+  providerId      String    @db.ObjectId
   amount          Float
-  platformFee     Float    @default(0.0) @map("platform_fee")
-  providerAdvance Float    @default(0.0) @map("provider_advance")
+  platformFee     Float    @default(0.0) 
+  providerAdvance Float    @default(0.0) 
   status          String   @default("held") // held, partial_released, completed, disputed, refunded
-  monifyReference String?  @map("monify_reference")
+  monifyReference String?  
   
-  advanceReleasedAt DateTime? @map("advance_released_at")
-  completedAt       DateTime? @map("completed_at")
-  refundedAt        DateTime? @map("refunded_at")
-  createdAt         DateTime  @default(now()) @map("created_at")
+  advanceReleasedAt DateTime? 
+  completedAt       DateTime? 
+  refundedAt        DateTime? 
+  createdAt         DateTime  @default(now()) 
 
   jobRequest        JobRequest    @relation(fields: [jobRequestId], references: [id], onDelete: Cascade)
   transactions      Transaction[]
@@ -250,8 +258,8 @@ model Escrow {
 }
 
 model Job {
-  id               String       @id @default(uuid())
-  clientId         String       @map("client_id")
+  id               String       @id @default(auto()) @map("_id") @db.ObjectId
+  clientId         String        @db.ObjectId
   title            String
   description      String
   category         String
@@ -259,8 +267,10 @@ model Job {
   timeline         String
   location         String
   status           String       @default("open")
-  targetProviderId String?      @map("target_provider_id")
-  createdAt        DateTime     @default(now()) @map("created_at")
+  targetProviderId String?       @db.ObjectId
+  attachments      String[]     @default([])
+  videoUrl         String?      
+  createdAt        DateTime     @default(now()) 
 
   client           User         @relation("ClientJobs", fields: [clientId], references: [id], onDelete: Cascade)
   requests         JobRequest[]
@@ -269,20 +279,20 @@ model Job {
 }
 
 model JobRequest {
-  id               String       @id @default(uuid())
-  jobId            String       @map("job_id")
-  clientId         String       @map("client_id")
-  providerId       String       @map("provider_id")
+  id               String       @id @default(auto()) @map("_id") @db.ObjectId
+  jobId            String        @db.ObjectId
+  clientId         String        @db.ObjectId
+  providerId       String        @db.ObjectId
   budget           Float
-  jobDescription   String       @map("job_description")
+  jobDescription   String       
   timeframe        String
   status           String       @default("pending")
   message          String
-  negotiatedBudget Float?       @map("negotiated_budget")
+  negotiatedBudget Float?       
 
-  createdAt        DateTime     @default(now()) @map("created_at")
-  respondedAt      DateTime?    @map("responded_at")
-  acceptedAt       DateTime?    @map("accepted_at")
+  createdAt        DateTime     @default(now()) 
+  respondedAt      DateTime?    
+  acceptedAt       DateTime?    
 
   job              Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
   client           User         @relation("ClientRequests", fields: [clientId], references: [id], onDelete: Cascade)
@@ -295,22 +305,22 @@ model JobRequest {
 }
 
 model Dispute {
-  id               String       @id @default(uuid())
-  jobRequestId     String       @map("job_request_id")
-  escrowId         String       @map("escrow_id")
-  complainantId    String       @map("complainant_id")
-  defendantId      String       @map("defendant_id")
+  id               String       @id @default(auto()) @map("_id") @db.ObjectId
+  jobRequestId     String        @db.ObjectId
+  escrowId         String        @db.ObjectId
+  complainantId    String        @db.ObjectId
+  defendantId      String        @db.ObjectId
   title            String
   description      String
   evidence         String[]     @default([])
   status           String       @default("open") // open, under_review, resolved, escalated
   resolution       String?
-  resolutionType   String?      @map("resolution_type") // full_refund, partial_refund, complete_release, split
-  resolvedById     String?      @map("resolved_by_id")
+  resolutionType   String?       // full_refund, partial_refund, complete_release, split
+  resolvedById     String?       @db.ObjectId
   
-  createdAt        DateTime     @default(now()) @map("created_at")
-  updatedAt        DateTime     @updatedAt @map("updated_at")
-  resolvedAt       DateTime?    @map("resolved_at")
+  createdAt        DateTime     @default(now()) 
+  updatedAt        DateTime     @updatedAt 
+  resolvedAt       DateTime?    
 
   jobRequest       JobRequest   @relation(fields: [jobRequestId], references: [id], onDelete: Cascade)
   escrow           Escrow       @relation(fields: [escrowId], references: [id], onDelete: Cascade)
@@ -322,21 +332,23 @@ model Dispute {
 }
 
 model Post {
-  id              String       @id @default(uuid())
-  providerId      String       @map("provider_id")
-  providerName    String       @map("provider_name")
-  businessName    String?      @map("business_name")
+  id              String       @id @default(auto()) @map("_id") @db.ObjectId
+  providerId      String        @db.ObjectId
+  providerName    String       
+  businessName    String?      
   type            String
   caption         String
-  mediaUrl        String?      @map("media_url")
-  mediaThumbnail  String?      @map("media_thumbnail")
+  mediaUrl        String?      
+  mediaUrls       String[]     @default([])       
+  videoUrl        String?      
+  mediaThumbnail  String?      
   status          String       @default("pending")
   likes           Int          @default(0)
   comments        Int          @default(0)
   shares          Int          @default(0)
 
-  createdAt       DateTime     @default(now()) @map("created_at")
-  updatedAt       DateTime     @updatedAt @map("updated_at")
+  createdAt       DateTime     @default(now()) 
+  updatedAt       DateTime     @updatedAt 
 
   provider        Professional @relation(fields: [providerId], references: [id], onDelete: Cascade)
 
@@ -344,14 +356,14 @@ model Post {
 }
 
 model Rating {
-  id              String       @id @default(uuid())
-  jobRequestId    String       @map("job_request_id")
-  clientId        String       @map("client_id")
-  providerId      String       @map("provider_id")
+  id              String       @id @default(auto()) @map("_id") @db.ObjectId
+  jobRequestId    String        @db.ObjectId
+  clientId        String        @db.ObjectId
+  providerId      String        @db.ObjectId
   rating          Int
   review          String?
   
-  createdAt       DateTime     @default(now()) @map("created_at")
+  createdAt       DateTime     @default(now()) 
 
   client          User         @relation("RatingClient", fields: [clientId], references: [id], onDelete: Cascade)
   provider        User         @relation("RatingProvider", fields: [providerId], references: [id], onDelete: Cascade)
@@ -360,22 +372,22 @@ model Rating {
 }
 
 model HelpTicket {
-  id                    String        @id @default(uuid())
-  userId                String        @map("user_id")
+  id                    String        @id @default(auto()) @map("_id") @db.ObjectId
+  userId                String         @db.ObjectId
   title                 String
   description           String
   category              String        @default("general") 
   priority              String        @default("medium")
   status                String        @default("open")
-  assignedToAdminId     String?       @map("assigned_to_admin_id")
-  transferredToTechAdmin Boolean      @default(false) @map("transferred_to_tech_admin")
-  resolutionNotes       String?       @map("resolution_notes")
-  relatedJobRequestId   String?       @map("related_job_request_id")
-  resolvedById          String?       @map("resolved_by_id")
+  assignedToAdminId     String?        @db.ObjectId
+  transferredToTechAdmin Boolean      @default(false) 
+  resolutionNotes       String?       
+  relatedJobRequestId   String?        @db.ObjectId
+  resolvedById          String?        @db.ObjectId
   
-  createdAt             DateTime      @default(now()) @map("created_at")
-  updatedAt             DateTime      @updatedAt @map("updated_at")
-  resolvedAt            DateTime?     @map("resolved_at")
+  createdAt             DateTime      @default(now()) 
+  updatedAt             DateTime      @updatedAt 
+  resolvedAt            DateTime?     
 
   user                  User          @relation("ClientHelpTickets", fields: [userId], references: [id], onDelete: Cascade)
 
@@ -383,12 +395,12 @@ model HelpTicket {
 }
 
 model Conversation {
-  id                   String        @id @default(uuid())
-  relatedJobRequestId  String?       @map("related_job_request_id")
-  lastMessage          String?       @map("last_message")
-  lastMessageAt        DateTime?     @map("last_message_at")
-  createdAt            DateTime      @default(now()) @map("created_at")
-  updatedAt            DateTime      @updatedAt @map("updated_at")
+  id                   String        @id @default(auto()) @map("_id") @db.ObjectId
+  relatedJobRequestId  String?        @db.ObjectId
+  lastMessage          String?       
+  lastMessageAt        DateTime?     
+  createdAt            DateTime      @default(now()) 
+  updatedAt            DateTime      @updatedAt 
 
   participants         ConversationParticipant[]
   messages             Message[]
@@ -397,9 +409,9 @@ model Conversation {
 }
 
 model ConversationParticipant {
-  id             String       @id @default(uuid())
-  conversationId String       @map("conversation_id")
-  userId         String       @map("user_id")
+  id             String       @id @default(auto()) @map("_id") @db.ObjectId
+  conversationId String        @db.ObjectId
+  userId         String        @db.ObjectId
 
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -409,15 +421,15 @@ model ConversationParticipant {
 }
 
 model Message {
-  id             String       @id @default(uuid())
-  conversationId String       @map("conversation_id")
-  senderId       String       @map("sender_id")
-  recipientId    String?      @map("recipient_id")  // Optional if group chat, required for 1-1
+  id             String       @id @default(auto()) @map("_id") @db.ObjectId
+  conversationId String        @db.ObjectId
+  senderId       String        @db.ObjectId
+  recipientId    String?       @db.ObjectId // Optional if group chat, required for 1-1
   content        String
   attachments    String[]     @default([])
   read           Boolean      @default(false)
-  readAt         DateTime?    @map("read_at")
-  createdAt      DateTime     @default(now()) @map("created_at")
+  readAt         DateTime?    
+  createdAt      DateTime     @default(now()) 
 
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender         User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
@@ -426,23 +438,23 @@ model Message {
 }
 
 model OTP {
-  id        String   @id @default(uuid())
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
   email     String   @unique
   otp       String
   purpose   String   @default("verification")
-  expiresAt DateTime @map("expires_at")
-  createdAt DateTime @default(now()) @map("created_at")
+  expiresAt DateTime 
+  createdAt DateTime @default(now()) 
 
   @@map("otps")
 }
 
 model TwoFactorAuth {
-  id        String   @id @default(uuid())
-  userId    String   @unique @map("user_id")
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @unique  @db.ObjectId
   secret    String
-  isActive  Boolean  @default(false) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  isActive  Boolean  @default(false) 
+  createdAt DateTime @default(now()) 
+  updatedAt DateTime @updatedAt 
 
   @@map("two_factor_auths")
 }

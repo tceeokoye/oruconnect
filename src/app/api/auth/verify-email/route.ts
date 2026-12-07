@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
       data: {
         verificationCode: null,
         verificationExpires: null,
+        ...(user.role === "USER" ? { verified: true } : {}),
       },
     })
 

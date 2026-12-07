@@ -4,6 +4,8 @@ import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
 import { Search, Eye, EyeOff, Trash2, CheckCircle } from "lucide-react"
 import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 import type { ProviderPost } from "@/types"
 
 export default function AdminPostsContent() {
@@ -57,12 +59,12 @@ export default function AdminPostsContent() {
 
       if (response.ok) {
         setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, status: "approved" } : p)))
-        toast.success("Post approved")
+        showSuccessModal("Post approved")
       } else {
-        toast.error("Failed to approve post")
+        await showResponseError(response, "Failed to approve post")
       }
     } catch (error) {
-      toast.error("An error occurred")
+      showRequestError(error, "Failed to approve post")
     }
   }
 
@@ -74,12 +76,12 @@ export default function AdminPostsContent() {
 
       if (response.ok) {
         setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, status: "hidden" } : p)))
-        toast.success("Post hidden")
+        showSuccessModal("Post hidden")
       } else {
-        toast.error("Failed to hide post")
+        await showResponseError(response, "Failed to hide post")
       }
     } catch (error) {
-      toast.error("An error occurred")
+      showRequestError(error, "Failed to hide post")
     }
   }
 
@@ -93,12 +95,12 @@ export default function AdminPostsContent() {
 
       if (response.ok) {
         setPosts((prev) => prev.filter((p) => p.id !== postId))
-        toast.success("Post deleted")
+        showSuccessModal("Post deleted")
       } else {
-        toast.error("Failed to delete post")
+        await showResponseError(response, "Failed to delete post")
       }
     } catch (error) {
-      toast.error("An error occurred")
+      showRequestError(error, "Failed to delete post")
     }
   }
 

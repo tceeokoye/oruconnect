@@ -196,47 +196,6 @@ export async function validateRequest<T>(
 }
 
 /**
- * Extract user ID from request headers or body
- */
-export function extractUserId(request: any): string | null {
-  try {
-    // Handle NextRequest
-    if (request && typeof request === "object") {
-      // Try to get from cookies (JWT stored in cookies)
-      const cookieAuth = request.cookies?.get?.("auth")?.value;
-      if (cookieAuth) {
-        try {
-          const payload = JSON.parse(
-            Buffer.from(cookieAuth.split(".")[1], "base64").toString()
-          );
-          return payload.userId || payload.sub || null;
-        } catch {
-          return null;
-        }
-      }
-
-      // Try to get from Authorization header
-      const authHeader = request.headers?.get?.("authorization");
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        const token = authHeader.substring(7);
-        try {
-          const payload = JSON.parse(
-            Buffer.from(token.split(".")[1], "base64").toString()
-          );
-          return payload.userId || payload.sub || null;
-        } catch {
-          return null;
-        }
-      }
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Sanitize string input to prevent XSS
  */
 export function sanitizeString(input: string): string {

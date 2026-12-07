@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Bell, X, CheckCircle, AlertCircle, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
+import { showRequestError } from '@/lib/request-error-modal';
 
 interface NotificationItem {
   _id: string;
@@ -62,7 +64,7 @@ export function NotificationBell() {
       await axios.delete(`/api/notifications/${notificationId}`);
       fetchNotifications();
     } catch (error) {
-      console.error('Failed to delete notification:', error);
+      showRequestError(error, 'Failed to delete notification');
     }
   };
 
@@ -98,6 +100,20 @@ export function NotificationBell() {
 
   return (
     <div className="relative">
+      <Link
+        href="/dashboard/notifications/all"
+        aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 md:hidden"
+      >
+        <Bell className="h-6 w-6" />
+        {unreadCount > 0 && (
+          <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
+      </Link>
+
+      <div className="hidden md:block">
       {/* Bell Icon Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
@@ -107,7 +123,7 @@ export function NotificationBell() {
         <Bell className="w-6 h-6" />
         {unreadCount > 0 && (
           <motion.div
-            initialScale={0}
+            initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold"
           >
@@ -115,7 +131,6 @@ export function NotificationBell() {
           </motion.div>
         )}
       </button>
-
       {/* Dropdown */}
       <AnimatePresence>
         {isOpen && (
@@ -177,7 +192,7 @@ export function NotificationBell() {
                               </p>
                             </div>
                             {!notification.isRead && (
-                              <div className="w-2 h-2 bg-blue-500 rounded-full mt-1.5 flex-shrink-0" />
+                              <div className="w-2 h-2 bg-blue-500 rounded-full mt-1.5 shrink-0" />
                             )}
                           </div>
                           <p className="text-xs text-gray-500 mt-2">
@@ -222,6 +237,7 @@ export function NotificationBell() {
           onClick={() => setIsOpen(false)}
         />
       )}
+      </div>
     </div>
   );
 }

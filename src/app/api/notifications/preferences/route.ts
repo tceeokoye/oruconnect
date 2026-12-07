@@ -1,22 +1,17 @@
 import { type NextRequest, NextResponse } from "next/server";
 import connectToDB from "@/lib/db";
 import NotificationPreference from "@/models/notification-preference";
-import { extractUserId } from "@/lib/validation";
+import { withAuth } from "@/lib/auth-middleware";
 
-export async function GET(request: NextRequest) {
+async function getPreferencesHandler(_request: NextRequest, auth: { userId: string }) {
   try {
     await connectToDB();
 
-    const userId = extractUserId(request);
-    if (!userId) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
-
-    let preferences = await NotificationPreference.findOne({ userId });
+    let preferences = await NotificationPreference.findOne({ userId: auth.userId });
 
     // Create default preferences if they don't exist
     if (!preferences) {
-      preferences = new NotificationPreference({ userId });
+      preferences = new NotificationPreference({ userId: auth.userId });
       await preferences.save();
     }
 
@@ -33,25 +28,35 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function updatePreferencesHandler(request: NextRequest, auth: { userId: string }) {
   try {
     await connectToDB();
 
-    const userId = extractUserId(request);
-    if (!userId) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
-
     const body = await request.json();
 
-    let preferences = await NotificationPreference.findOne({ userId });
+    let preferences = await NotificationPreference.findOne({ userId: auth.userId });
 
     if (!preferences) {
-      preferences = new NotificationPreference({ userId });
+      preferences = new NotificationPreference({ userId: auth.userId });
     }
 
-    // Update preferences
-    Object.assign(preferences, body);
+    const editableFields = [
+      "emailEnabled",
+      "pushEnabled",
+      "emailNotifications",
+      "pushNotifications",
+      "inAppNotifications",
+      "notificationFrequency",
+      "quietHoursEnabled",
+      "quietHoursStart",
+      "quietHoursEnd",
+    ];
+    for (const field of editableFields) {
+      if (Object.prototype.hasOwnProperty.call(body, field)) {
+        preferences.set(field, body[field]);
+      }
+    }
+
     preferences.updatedAt = new Date();
     await preferences.save();
 
@@ -68,3 +73,6 @@ export async function PUT(request: NextRequest) {
     );
   }
 }
+
+export const GET = (request: NextRequest) => withAuth(request, getPreferencesHandler);
+export const PUT = (request: NextRequest) => withAuth(request, updatePreferencesHandler);

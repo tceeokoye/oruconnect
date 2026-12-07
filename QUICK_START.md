@@ -139,13 +139,18 @@ npm install socket.io socket.io-client
 #### Create `.env.local`:
 ```env
 MONGODB_URI=your_mongodb_connection
+MONGODB_DATABASE=test
 MONIFY_SECRET_KEY=your_monify_secret
 MONIFY_PUBLIC_KEY=your_monify_public_key
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASSWORD=your_app_password
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 JWT_SECRET=your_jwt_secret_min_32_chars
+GMAIL_USER=your_email@gmail.com
+GMAIL_PASS=your_app_password
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your_google_oauth_client_id
+GOOGLE_CLIENT_ID=your_google_oauth_client_id
 ```
+
+For Google sign-in/sign-up, create a **Web application** OAuth client in Google Cloud Console and add your app origin to its authorized JavaScript origins (for local development, `http://localhost:3000`). Set the same client ID in both Google variables above. Email registration sends a verification link; users set and confirm their password from that link before entering the app.
 
 #### Update `tsconfig.json` if needed:
 ```json
@@ -164,9 +169,9 @@ JWT_SECRET=your_jwt_secret_min_32_chars
 ## 📝 Implementation Checklist
 
 ### Authentication
-- [ ] Login page with email/password
-- [ ] Register page for client/provider
-- [ ] Email verification flow
+- [x] Login page with email/password and Google
+- [x] Email-only customer signup, verification link, and password setup
+- [x] Google sign-up
 - [ ] JWT token storage
 - [ ] Logout functionality
 - [ ] Protected route guards

@@ -23,10 +23,17 @@ async function searchProvidersHandler(request: NextRequest) {
       if (category) businessFilter.categoryId = { $regex: category, $options: "i" };
       if (subcategory) businessFilter.subcategoryId = { $regex: subcategory, $options: "i" };
       if (location) {
-        businessFilter.$or = [
-          { state: { $regex: location, $options: "i" } },
-          { city: { $regex: location, $options: "i" } },
-        ];
+        const locationTerms = location
+          .split(",")
+          .map((term) => term.trim())
+          .filter((term) => term && !/^nigeria$/i.test(term));
+
+        if (locationTerms.length > 0) {
+          businessFilter.$or = locationTerms.flatMap((term) => [
+            { state: { $regex: term, $options: "i" } },
+            { city: { $regex: term, $options: "i" } },
+          ]);
+        }
       }
 
       const matchingBusinesses = await Business.find(businessFilter).select("owner.id").lean();

@@ -1,19 +1,25 @@
 "use client"
 
 import type React from "react"
-
 import { Provider } from "react-redux"
-import store from "@/store"
+import store, { persistor } from "@/store"
+import { PersistGate } from "redux-persist/integration/react"
 import { ThemeProvider } from "next-themes"
 import { Toaster } from "sonner"
+import { SuccessModal } from "@/components/success-modal"
+import { ErrorModal } from "@/components/error-modal"
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <Provider store={store}>
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-        {children}
-        <Toaster />
-      </ThemeProvider>
+      <PersistGate loading={null} persistor={persistor}>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          {children}
+          <SuccessModal />
+          <ErrorModal />
+          <Toaster position="top-right" />
+        </ThemeProvider>
+      </PersistGate>
     </Provider>
   )
 }

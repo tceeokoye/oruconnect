@@ -1,99 +1,114 @@
 import { type NextRequest, NextResponse } from "next/server";
-import JobRequest from "@/models/job-request";
-import Job from "@/models/job";
-import connectToDB from "@/lib/db";
-import { sendJobRequestEmail } from "@/lib/email-service";
-import User from "@/models/user";
+import { prisma } from "@/lib/prisma";
+import { withRole } from "@/lib/auth-middleware";
 import { sendNotification } from "@/lib/notifications";
 
-export async function POST(request: NextRequest) {
+async function createJobRequest(request: NextRequest, auth: { userId: string }) {
   try {
-    await connectToDB();
-
     const body = await request.json();
-    const {
-      jobId,
-      clientId,
-      jobDescription,
-      timeframe,
-      budget,
-      message,
-      attachments,
-    } = body;
+    const jobId = typeof body.jobId === "string" ? body.jobId : "";
+    const jobDescription = typeof body.jobDescription === "string" ? body.jobDescription.trim() : "";
+    const timeframe = typeof body.timeframe === "string" ? body.timeframe.trim() : "";
+    const budget = Number(body.budget);
 
-    if (!jobId || !clientId || !jobDescription || !timeframe) {
+    if (!jobId || jobDescription.length < 20 || !timeframe || !Number.isFinite(budget) || budget <= 0) {
       return NextResponse.json(
-        { message: "Missing required fields" },
+        { success: false, message: "A valid budget, timeframe, and proposal of at least 20 characters are required." },
         { status: 400 }
       );
     }
 
-    // Get job and provider info
-    const job = await Job.findById(jobId).populate("provider");
+    const job = await prisma.job.findUnique({ where: { id: jobId } });
     if (!job) {
       return NextResponse.json(
-        { message: "Job not found" },
+        { success: false, message: "Job not found" },
         { status: 404 }
       );
     }
 
-    // Get client info
-    const client = await User.findById(clientId);
-    if (!client) {
+    if (job.status !== "open") {
       return NextResponse.json(
-        { message: "Client not found" },
-        { status: 404 }
+        { success: false, message: "This job is no longer accepting proposals." },
+        { status: 409 }
       );
     }
 
-    // Create job request
-    const jobRequest = new JobRequest({
-      jobId,
-      client: clientId,
-      provider: job.provider._id,
-      jobDescription,
-      timeframe,
-      budget: job.priceType === "fixed" ? job.fixedPrice : budget,
-      message,
-      attachments,
-      status: "pending",
+    if (job.clientId === auth.userId) {
+      return NextResponse.json(
+        { success: false, message: "You cannot submit a proposal to your own job." },
+        { status: 403 }
+      );
+    }
+
+    if (job.targetProviderId && job.targetProviderId !== auth.userId) {
+      return NextResponse.json(
+        { success: false, message: "This job request is assigned to another professional." },
+        { status: 403 }
+      );
+    }
+
+    const professional = await prisma.professional.findUnique({
+      where: { userId: auth.userId },
+    });
+    if (!professional) {
+      return NextResponse.json(
+        { success: false, message: "Complete your professional profile before submitting proposals." },
+        { status: 403 }
+      );
+    }
+
+    const existingRequest = await prisma.jobRequest.findFirst({
+      where: {
+        jobId,
+        providerId: professional.id,
+        status: { in: ["pending", "accepted"] },
+      },
+    });
+    if (existingRequest) {
+      return NextResponse.json(
+        { success: false, message: "You have already submitted a proposal for this job." },
+        { status: 409 }
+      );
+    }
+
+    const jobRequest = await prisma.jobRequest.create({
+      data: {
+        jobId,
+        clientId: job.clientId,
+        providerId: professional.id,
+        budget,
+        jobDescription,
+        timeframe,
+        message: jobDescription,
+        status: "pending",
+      },
     });
 
-    await jobRequest.save();
-
-    // Send email to provider
-    const requestLink = `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/jobs/${jobRequest._id}`;
-    await sendJobRequestEmail(
-      job.provider.email,
-      job.provider.firstName,
-      client.firstName,
-      job.title,
-      requestLink
-    );
-
-    // Send in-app notification
     await sendNotification({
-      userId: job.provider._id.toString(),
+      userId: job.clientId,
       type: "order",
-      title: "New Job Request",
-      message: `${client.firstName} has requested your service for "${job.title}".`,
+      title: "New Proposal",
+      message: `A professional has submitted a proposal for "${job.title}".`,
       refModel: "JobRequest",
-      relatedId: jobRequest._id.toString(),
+      relatedId: jobRequest.id,
     });
 
     return NextResponse.json(
       {
         success: true,
-        message: "Job request created successfully",
+        message: "Proposal submitted successfully",
         data: jobRequest,
       },
       { status: 201 }
     );
   } catch (error) {
-    console.error("Create job request error:", error);
+    console.error("Create proposal error:", error);
     return NextResponse.json(
-      { message: "Failed to create job request" },
+      { success: false, message: "Failed to submit proposal" },
       { status: 500 }
     );
   }
 }
+
+export const POST = (request: NextRequest) =>
+  withRole(request, createJobRequest, ["PROFESSIONAL"]);

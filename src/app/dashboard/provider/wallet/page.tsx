@@ -4,6 +4,8 @@ import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { CreditCard, Send, Plus, Eye, EyeOff, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 import axios from "axios"
 import { Button } from "@/components/ui/button"
 import { SkeletonCard } from "@/components/ui/skeleton-card"
@@ -51,12 +53,12 @@ export default function WalletPage() {
         accountNumber,
         bankCode,
       })
-      toast.success(res.data.message || "Withdrawal requested successfully")
+      showSuccessModal(res.data.message || "Withdrawal requested successfully")
       setShowWithdraw(false)
       setWithdrawAmount("")
       fetchWallet()
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to request withdrawal")
+    } catch (error) {
+      showRequestError(error, "Failed to request withdrawal")
     } finally {
       setSubmitting(false)
     }

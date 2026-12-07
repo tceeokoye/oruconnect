@@ -5,6 +5,7 @@ import { useSelector } from "react-redux"
 import { motion } from "framer-motion"
 import { Search, Briefcase, Calendar, MapPin, Loader2, MessageCircle } from "lucide-react"
 import type { RootState } from "@/store"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 import { useRouter } from "next/navigation"
 
 const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
@@ -165,8 +166,9 @@ export default function JobsPage() {
                                 body: JSON.stringify({ action: 'accept', type: job.type })
                               });
                               if (res.ok) router.push('/dashboard/provider/messages');
+                              else await showResponseError(res, "Failed to accept job");
                             } catch (e) {
-                              console.error(e);
+                              showRequestError(e, "Failed to accept job");
                             }
                           }}
                           className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium"
@@ -182,8 +184,9 @@ export default function JobsPage() {
                                  body: JSON.stringify({ action: 'decline', type: job.type })
                                });
                                if (res.ok) window.location.reload();
+                               else await showResponseError(res, "Failed to decline job");
                              } catch (e) {
-                               console.error(e);
+                               showRequestError(e, "Failed to decline job");
                              }
                            }}
                            className="flex-1 px-4 py-2 border border-red-500 text-red-500 rounded-lg hover:bg-red-50 transition-colors text-sm font-medium"
@@ -202,8 +205,9 @@ export default function JobsPage() {
                               body: JSON.stringify({ action: 'complete', type: job.type })
                             });
                             if (res.ok) window.location.reload();
+                            else await showResponseError(res, "Failed to complete job");
                           } catch (e) {
-                            console.error(e);
+                            showRequestError(e, "Failed to complete job");
                           }
                         }}
                         className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium"

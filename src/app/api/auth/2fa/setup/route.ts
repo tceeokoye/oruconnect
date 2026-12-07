@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import connectToDB from "@/lib/db";
 import TwoFactorAuth from "@/models/two-factor-auth";
 import User from "@/models/user";
-import { extractUserId } from "@/lib/validation";
+import { extractUserId } from "@/lib/request-auth";
 import { sendTwoFactorSetupEmail } from "@/lib/email-service";
 
 // Generate backup codes
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   try {
     await connectToDB();
 
-    const userId = extractUserId(request);
+    const userId = await extractUserId(request);
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
   try {
     await connectToDB();
 
-    const userId = extractUserId(request);
+    const userId = await extractUserId(request);
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }

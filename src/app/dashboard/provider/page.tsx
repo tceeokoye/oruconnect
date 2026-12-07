@@ -103,7 +103,7 @@ export default function DashboardPage() {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
         >
-          <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+          <AlertCircle className="w-5 h-5 text-yellow-600 shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold text-yellow-600">Verification Pending</p>
             <p className="text-sm text-yellow-600/80 mt-1">
@@ -167,7 +167,7 @@ export default function DashboardPage() {
           ) : jobs.length === 0 ? (
             <div className="text-center py-12 border border-dashed border-border rounded-lg">
               <p className="text-muted-foreground">No recent jobs to display</p>
-              <Link href="/dashboard/provider/explore" className="text-primary hover:underline text-sm font-medium mt-2 inline-block">
+              <Link href="/#open-job-requests" className="text-primary hover:underline text-sm font-medium mt-2 inline-block">
                 Explore Available Requests
               </Link>
             </div>

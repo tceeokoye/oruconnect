@@ -4,7 +4,8 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 import { Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -80,12 +81,12 @@ export function CreateAdminDialog({ open, onOpenChange, onSuccess }: CreateAdmin
         throw new Error(data.message || "Failed to invite admin")
       }
 
-      toast.success("Invitation sent successfully!")
+      showSuccessModal("Invitation sent successfully!")
       form.reset()
       onSuccess()
       onOpenChange(false)
-    } catch (error: any) {
-      toast.error(error.message || "Something went wrong")
+    } catch (error) {
+      showRequestError(error, "Failed to invite admin")
     } finally {
       setIsLoading(false)
     }

@@ -6,6 +6,8 @@ import Link from "next/link"
 import { Search, FileText, CheckCircle, XCircle, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import axios from "axios"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 interface Verification {
@@ -15,7 +17,6 @@ interface Verification {
   category: string
   state: string
   nin: string
-  cacNo: string
   submittedDate: string
   status: string
   documents: number
@@ -56,11 +57,11 @@ export default function VerificationsPage() {
     setProcessingId(id)
     try {
       await axios.post(`/api/admin/verification/${id}/approve`)
-      toast.success("Business approved successfully")
+      showSuccessModal("Business approved successfully")
       setVerifications(prev => prev.map(v => v.id === id ? { ...v, status: "approved" } : v))
       setApproveModalOpen(null)
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to approve business")
+    } catch (error) {
+      showRequestError(error, "Failed to approve business")
     } finally {
       setProcessingId(null)
     }
@@ -73,12 +74,12 @@ export default function VerificationsPage() {
     setProcessingId(id)
     try {
       await axios.post(`/api/admin/verification/${id}/reject`, { reason: rejectReason })
-      toast.success("Business rejected and removed")
+      showSuccessModal("Business rejected and removed")
       setVerifications(prev => prev.filter(v => v.id !== id))
       setRejectModalOpen(null)
       setRejectReason("")
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to reject business")
+    } catch (error) {
+      showRequestError(error, "Failed to reject business")
     } finally {
       setProcessingId(null)
     }
@@ -158,7 +159,6 @@ export default function VerificationsPage() {
                   <span className="text-sm text-muted-foreground">{verification.category}</span>
                   <span className="text-sm text-muted-foreground">{verification.state}</span>
                   <span className="text-sm text-muted-foreground">NIN: {verification.nin}</span>
-                  <span className="text-sm text-muted-foreground">CAC: {verification.cacNo}</span>
                 </div>
               </div>
 

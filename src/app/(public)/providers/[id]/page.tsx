@@ -7,6 +7,8 @@ import { motion } from "framer-motion"
 import { ArrowLeft, MapPin, Star, Shield, Phone, Mail, Globe, MessageCircle, ArrowRight, Loader2, CheckCircle } from "lucide-react"
 import { useState, use, useEffect } from "react"
 import type { RootState } from "@/store"
+import { AnimatedSelect } from "@/components/animated-select"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 
 export default function ProviderProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -75,11 +77,10 @@ export default function ProviderProfilePage({ params }: { params: Promise<{ id: 
           setFormData({ name: user?.name || "", email: user?.email || "", phone: "", budget: "", description: "", timeline: "" })
         }, 3000)
       } else {
-        const err = await response.json();
-        console.error("Booking error:", err.message);
+        await showResponseError(response, "Failed to send inquiry");
       }
     } catch (error) {
-      console.error("Failed to send inquiry:", error)
+      showRequestError(error, "Failed to send inquiry")
     } finally {
       setIsSubmitting(false)
     }
@@ -128,7 +129,7 @@ export default function ProviderProfilePage({ params }: { params: Promise<{ id: 
                   <div>
                     <div className="flex items-center gap-2 mb-2">
                       <h1 className="text-4xl font-bold">{provider.name}</h1>
-                      {provider.verified && <Shield className="w-6 h-6 text-secondary flex-shrink-0" />}
+                      {provider.verified && <Shield className="w-6 h-6 text-secondary shrink-0" />}
                     </div>
                     <p className="text-lg text-muted-foreground">
                       {provider.category} • {provider.subcategory}
@@ -413,7 +414,7 @@ export default function ProviderProfilePage({ params }: { params: Promise<{ id: 
                   </div>
                   <div>
                     <label className="text-sm font-semibold block mb-1">Timeline</label>
-                    <select 
+                    <AnimatedSelect 
                       value={formData.timeline}
                       onChange={e => setFormData({...formData, timeline: e.target.value})}
                       className="w-full border border-border rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 bg-transparent"
@@ -423,7 +424,7 @@ export default function ProviderProfilePage({ params }: { params: Promise<{ id: 
                       <option value="1_week">Within 1 week</option>
                       <option value="1_month">Within 1 month</option>
                       <option value="flexible">Flexible</option>
-                    </select>
+                    </AnimatedSelect>
                   </div>
                 </div>
 

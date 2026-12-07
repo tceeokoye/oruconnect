@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import LogoIcon from "@/assets/logo/Artboardwhite.svg"
 import LogoTextWhite from "@/assets/logo/ORUCONNECT WHITE.svg"
 import LogoTextColor from "@/assets/logo/ORUCONNECT.svg"
 import { usePathname } from "next/navigation"
@@ -96,21 +95,18 @@ export function AdminSidebar() {
         transition={{ duration: 0.3 }}
       >
         {/* Logo/Brand */}
-        <div className="p-4 border-b border-sidebar-border flex items-center justify-between h-[73px]">
+        <div className="p-4 border-b border-sidebar-border flex items-center justify-between h-18.5">
           {sidebarOpen && (
             <Link href="/" className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold shrink-0">
-                  <Image src={LogoIcon} alt="logo" height={32} width={24}/>
-                </div>
                 <div className="dark:hidden block">
-                  <Image src={LogoTextColor} alt="OruConnect Logo" height={24} width={115}/>
+                  <Image src={LogoTextColor} alt="OruConnect Logo" height={15} width={115}/>
                 </div>
                 <div className="hidden dark:block">
-                  <Image src={LogoTextWhite} alt="OruConnect Logo" height={24} width={115}/>
+                  <Image src={LogoTextWhite} alt="OruConnect Logo" height={15} width={115}/>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground ml-10">{user?.role.replace(/_/g, " ")}</p>
+              <p className="text-xs text-muted-foreground">{user?.role.replace(/_/g, " ")}</p>
             </Link>
           )}
           <button
@@ -137,7 +133,7 @@ export function AdminSidebar() {
                   }`}
                   whileHover={{ x: 4 }}
                 >
-                  <Icon className="w-5 h-5 flex-shrink-0" />
+                  <Icon className="w-5 h-5 shrink-0" />
                   {sidebarOpen && <span className="text-sm font-medium">{item.label}</span>}
                   {isActive && <div className="absolute right-2 w-1.5 h-1.5 rounded-full bg-primary" />}
                 </motion.div>
@@ -158,7 +154,7 @@ export function AdminSidebar() {
             onClick={handleLogout}
             className="w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
           >
-            <LogOut className="w-4 h-4 flex-shrink-0" />
+            <LogOut className="w-4 h-4 shrink-0" />
             {sidebarOpen && "Logout"}
           </button>
         </div>

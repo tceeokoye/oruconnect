@@ -10,7 +10,6 @@ import  logout  from "@/store/slices/auth-slice"
 import { ThemeToggle } from "@/components/theme-toggle";
 import NotificationBell from "@/components/notification-bell";
 import { useEffect } from "react";
-import LogoIcon from "@/assets/logo/Artboardwhite.svg"
 import LogoText from "@/assets/logo/ORUCONNECT WHITE.svg"
 import LogoTextcolored from "@/assets/logo/ORUCONNECT.svg"
 
@@ -74,19 +73,21 @@ export function Navbar() {
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link
             href="/"
-            className="flex items-center gap-2"
+            className="flex items-center"
           >
-            <div className="w-8 h-8 rounded-full bg-primary md:hidden flex items-center justify-center text-primary-foreground font-bold">
-             < Image src={LogoIcon} alt="logo" height={32} width={24}/>
+            <div className="dark:hidden block">
+              <Image src={LogoTextcolored} alt="OruConnect Logo" height={20} width={153}/>
             </div>
-            < Image src={LogoText} alt="logo" height={32} width={153.3}/>
+            <div className="hidden dark:block">
+              <Image src={LogoText} alt="OruConnect Logo" height={20} width={153}/>
+            </div>
           </Link>
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center gap-8">
             {(user?.role !== "PROFESSIONAL") && (
               <Link
-                href="/providers"
+                href={user?.role === "USER" ? "/dashboard/client/providers" : "/providers"}
                 className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 Find Providers
@@ -199,7 +200,7 @@ export function Navbar() {
               <div className="p-4 space-y-4">
                 {(user?.role !== "PROFESSIONAL") && (
                   <Link
-                    href="/providers"
+                    href={user?.role === "USER" ? "/dashboard/client/providers" : "/providers"}
                     className="block text-muted-foreground hover:text-foreground"
                   >
                     Find Providers

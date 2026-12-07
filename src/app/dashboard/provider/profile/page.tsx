@@ -4,10 +4,27 @@ import { useState, useRef, useEffect } from "react"
 import { useSelector, useDispatch } from "react-redux"
 import { motion, AnimatePresence } from "framer-motion"
 import { Camera, Save, X, Loader2, ChevronDown, Search, Check } from "lucide-react"
-import { toast } from "sonner"
+import { AnimatedSelect } from "@/components/animated-select"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 import { NIGERIAN_STATES } from "@/lib/constants/nigerian-states"
 import type { RootState } from "@/store"
 import { setUser } from "@/store/slices/auth-slice"
+
+type DocumentField = "ninImage" | "faceImage" | "proofOfAddress"
+
+interface VerificationDocuments {
+  nin: string
+  ninImage: string
+  faceImage: string
+  address: string
+  proofOfAddress: string
+}
+
+interface CategoryOption {
+  id: string
+  name: string
+}
 
 const SelectDropdown = ({
   isOpen,
@@ -79,7 +96,7 @@ const SelectDropdown = ({
                     className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors flex items-center justify-between group ${
                       value === opt 
                         ? "bg-primary/10 text-primary font-medium" 
-                        : "hover:bg-muted text-foreground"
+                        : "hover:bg-primary/12 text-foreground"
                     }`}
                   >
                     <span>{opt}</span>
@@ -119,16 +136,27 @@ export default function ProfilePage() {
     firstName: nameParts[0] || "",
     lastName: nameParts.slice(1).join(" ") || "",
     businessName: "",
+    categoryId: "",
     description: "",
     phone: "",
     email: user?.email || "",
     website: "",
     state: "",
     city: "",
+    nin: "",
+    ninImage: "",
+    faceImage: "",
+    address: "",
+    proofOfAddress: "",
   })
 
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [hasProviderProfile, setHasProviderProfile] = useState(false)
+  const [categories, setCategories] = useState<CategoryOption[]>([])
+  const [isSavingDocuments, setIsSavingDocuments] = useState(false)
+  const [uploadingDocument, setUploadingDocument] = useState<DocumentField | null>(null)
+  const [savedVerificationDocuments, setSavedVerificationDocuments] = useState<VerificationDocuments | null>(null)
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -138,10 +166,20 @@ export default function ProfilePage() {
         })
         const data = await response.json()
         if (data.success && data.data) {
+          const documents: VerificationDocuments = {
+            nin: data.data.nin || "",
+            ninImage: data.data.ninImage || "",
+            faceImage: data.data.faceImage || "",
+            address: data.data.address || "",
+            proofOfAddress: data.data.proofOfAddress || "",
+          }
           setFormData(prev => ({
             ...prev,
-            ...data.data
+            ...data.data,
+            ...documents,
           }))
+          setSavedVerificationDocuments(documents)
+          setHasProviderProfile(Boolean(data.data.businessName && data.data.categoryId))
         }
       } catch (error) {
         console.error("Failed to fetch profile", error)
@@ -152,6 +190,23 @@ export default function ProfilePage() {
     
     if (token) fetchProfile()
   }, [token])
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await fetch("/api/categories")
+        const data = await response.json()
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Could not load business categories.")
+        }
+        setCategories(data.data || [])
+      } catch (error) {
+        showRequestError(error, "Could not load business categories.")
+      }
+    }
+
+    fetchCategories()
+  }, [])
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -170,14 +225,114 @@ export default function ProfilePage() {
       const data = await response.json()
       if (data.success && data.data?.url) {
         setPreviewImage(data.data.url)
-        toast.success("Image uploaded successfully!")
+        showSuccessModal("Image uploaded successfully!")
       } else {
-        toast.error("Failed to upload image")
+        await showResponseError(response, data.message || "Failed to upload image")
       }
     } catch (error) {
-      toast.error("An error occurred during upload")
+      showRequestError(error, "Failed to upload image")
     } finally {
       setIsUploading(false)
+    }
+  }
+
+  const handleVerificationUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    field: DocumentField,
+  ) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+
+    const isSelfie = field === "faceImage"
+    if (file.size > 10 * 1024 * 1024) {
+      showRequestError(new Error("Each document must be smaller than 10MB."), "Upload failed.")
+      return
+    }
+    if (isSelfie ? !file.type.startsWith("image/") : !file.type.startsWith("image/") && file.type !== "application/pdf") {
+      showRequestError(
+        new Error(isSelfie ? "Please choose an image for your selfie." : "Choose an image or PDF document."),
+        "Invalid document.",
+      )
+      return
+    }
+
+    setUploadingDocument(field)
+    try {
+      const uploadData = new FormData()
+      uploadData.append("file", file)
+      const response = await fetch("/api/upload", { method: "POST", body: uploadData })
+      const result = await response.json()
+      if (!response.ok || !result.success || !result.data?.url) {
+        await showResponseError(response, result.message || "Failed to upload document.")
+        return
+      }
+      setFormData((prev) => ({ ...prev, [field]: result.data.url }))
+    } catch (error) {
+      showRequestError(error, "Failed to upload document.")
+    } finally {
+      setUploadingDocument(null)
+    }
+  }
+
+  const requiredDocumentsComplete = Boolean(
+    /^\d{11}$/.test(formData.nin) &&
+    formData.ninImage &&
+    formData.faceImage &&
+    formData.address.trim() &&
+    formData.proofOfAddress,
+  )
+
+  const currentVerificationDocuments: VerificationDocuments = {
+    nin: formData.nin,
+    ninImage: formData.ninImage,
+    faceImage: formData.faceImage,
+    address: formData.address,
+    proofOfAddress: formData.proofOfAddress,
+  }
+  const hasVerificationDocumentData = Object.values(currentVerificationDocuments).some(Boolean)
+  const verificationDocumentsChanged = savedVerificationDocuments
+    ? currentVerificationDocuments.nin !== savedVerificationDocuments.nin ||
+      currentVerificationDocuments.ninImage !== savedVerificationDocuments.ninImage ||
+      currentVerificationDocuments.faceImage !== savedVerificationDocuments.faceImage ||
+      currentVerificationDocuments.address !== savedVerificationDocuments.address ||
+      currentVerificationDocuments.proofOfAddress !== savedVerificationDocuments.proofOfAddress
+    : !isLoading && hasVerificationDocumentData
+  const verificationSubmitted =
+    requiredDocumentsComplete && savedVerificationDocuments !== null && !verificationDocumentsChanged
+
+  const handleSaveDocuments = async () => {
+    if (!hasProviderProfile) {
+      showRequestError(new Error("Save your business profile above before submitting documents."), "Profile setup required.")
+      return
+    }
+
+    const submittedDocuments = { ...currentVerificationDocuments }
+    setIsSavingDocuments(true)
+    try {
+      const response = await fetch("/api/provider/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(submittedDocuments),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.success) {
+        await showResponseError(response, data.message || "Failed to save verification documents.")
+        return
+      }
+      setSavedVerificationDocuments(submittedDocuments)
+      showSuccessModal(
+        requiredDocumentsComplete
+          ? "Your verification documents have been submitted for review."
+          : "Your documents were saved. Complete the remaining required items to submit for review.",
+      )
+    } catch (error) {
+      showRequestError(error, "Failed to save verification documents.")
+    } finally {
+      setIsSavingDocuments(false)
     }
   }
 
@@ -191,14 +346,22 @@ export default function ProfilePage() {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          ...formData,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          businessName: formData.businessName,
+          categoryId: formData.categoryId,
+          description: formData.description,
+          phone: formData.phone,
+          city: formData.city,
+          state: formData.state,
           profileImage: previewImage || user?.profileImage,
         })
       })
 
       const data = await response.json()
-      if (data.success) {
-        toast.success("Profile saved successfully!")
+      if (response.ok && data.success) {
+        setHasProviderProfile(Boolean(formData.businessName.trim() && formData.categoryId))
+        showSuccessModal("Profile saved successfully!")
         if (user) {
           // Update local DB and header instantly
           dispatch(setUser({
@@ -209,16 +372,21 @@ export default function ProfilePage() {
         }
         setIsEditing(false)
       } else {
-        toast.error(data.message || "Failed to save profile")
+        await showResponseError(response, data.message || "Failed to save profile")
       }
     } catch (error) {
-      toast.error("An error occurred while saving")
+      showRequestError(error, "An error occurred while saving.")
     } finally {
       setIsSaving(false)
     }
   }
 
   const currentProfileImage = previewImage || user?.profileImage
+  const documentUploads: { field: DocumentField; label: string; accept: string; capture?: "user" }[] = [
+    { field: "ninImage", label: "NIN document", accept: "image/*,.pdf,application/pdf" },
+    { field: "faceImage", label: "Selfie", accept: "image/*", capture: "user" },
+    { field: "proofOfAddress", label: "Proof of address", accept: "image/*,.pdf,application/pdf" },
+  ]
 
   return (
     <div className="p-6 space-y-6">
@@ -237,9 +405,7 @@ export default function ProfilePage() {
             if (isEditing) setPreviewImage(null) // reset preview on cancel
             setIsEditing(!isEditing)
           }}
-          className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-            isEditing ? "bg-destructive text-white hover:bg-destructive/90" : "border border-border hover:bg-muted"
-          }`}
+          className="rounded-lg border border-border bg-background px-4 py-2 font-semibold text-foreground transition-colors hover:bg-muted"
         >
           {isEditing ? (
             <>
@@ -308,6 +474,33 @@ export default function ProfilePage() {
               onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
               className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2">Business Name</label>
+            <input
+              type="text"
+              value={formData.businessName}
+              disabled={!isEditing}
+              onChange={(e) => setFormData({ ...formData, businessName: e.target.value })}
+              className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="business-category" className="block text-sm font-medium mb-2">Business Category</label>
+            <AnimatedSelect
+              id="business-category"
+              value={formData.categoryId}
+              disabled={!isEditing}
+              onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
+              aria-labelledby="business-category"
+            >
+              <option value="">Select a category</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>{category.name}</option>
+              ))}
+            </AnimatedSelect>
           </div>
 
           <div className="md:col-span-2">
@@ -403,18 +596,137 @@ export default function ProfilePage() {
         </div>
 
         {isEditing && (
-          <motion.button
-            onClick={handleSave}
-            disabled={isSaving || isUploading}
-            className="w-full mt-6 py-3 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-          >
-            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {isSaving ? "Saving..." : "Save Changes"}
-          </motion.button>
+          <div className="mt-6 flex justify-end">
+            <motion.button
+              onClick={handleSave}
+              disabled={isSaving || isUploading}
+              className="inline-flex min-w-44 items-center justify-center gap-2 rounded-lg border border-primary px-5 py-3 font-semibold text-primary transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {isSaving ? "Saving..." : "Save Profile"}
+            </motion.button>
+          </div>
         )}
       </motion.div>
+
+      <motion.section
+        id="verification-documents"
+        className="scroll-mt-24 rounded-xl border border-border bg-card p-6 space-y-5"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+      >
+        <div>
+          <h2 className="text-lg font-bold">Verification Documents</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Submit your NIN, a selfie, your residential address, and proof of address.
+          </p>
+          {!hasProviderProfile && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Save your business profile above before submitting these documents.
+            </p>
+          )}
+        </div>
+
+        {user?.verified ? (
+          <p className="rounded-lg bg-green-500/10 p-3 text-sm text-green-700">
+            Your verification documents have been approved.
+          </p>
+        ) : verificationSubmitted ? (
+          <p className="rounded-lg bg-green-500/10 p-3 text-sm text-green-700">
+            Your verification documents have been submitted for review. No changes need saving.
+          </p>
+        ) : requiredDocumentsComplete ? (
+          <p className="rounded-lg bg-green-500/10 p-3 text-sm text-green-700">
+            All required documents are ready. Save them below to submit for review.
+          </p>
+        ) : (
+          <p className="rounded-lg bg-yellow-500/10 p-3 text-sm text-yellow-700">
+            Your verification documents are incomplete. Complete the required items below to submit them for review.
+          </p>
+        )}
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <div>
+            <label htmlFor="verification-nin" className="mb-2 block text-sm font-medium">NIN number</label>
+            <input
+              id="verification-nin"
+              type="text"
+              inputMode="numeric"
+              maxLength={11}
+              value={formData.nin}
+              disabled={Boolean(user?.verified)}
+              onChange={(e) => setFormData({ ...formData, nin: e.target.value.replace(/\D/g, "") })}
+              placeholder="Enter your 11-digit NIN"
+              className="w-full rounded-lg border border-border bg-background px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="verification-address" className="mb-2 block text-sm font-medium">Residential address</label>
+            <input
+              id="verification-address"
+              type="text"
+              value={formData.address}
+              disabled={Boolean(user?.verified)}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              placeholder="House number, street, and area"
+              className="w-full rounded-lg border border-border bg-background px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
+            />
+          </div>
+
+          {documentUploads.map(({ field, label, accept, capture }) => (
+            <div key={field} className="rounded-lg border border-border p-4">
+              <p className="mb-2 text-sm font-medium">{label}</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  id={`verification-${field}`}
+                  type="file"
+                  accept={accept}
+                  capture={capture}
+                  disabled={Boolean(user?.verified) || uploadingDocument === field}
+                  onChange={(e) => handleVerificationUpload(e, field)}
+                  className="sr-only"
+                />
+                <label
+                  htmlFor={`verification-${field}`}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm transition hover:bg-muted ${
+                    user?.verified || uploadingDocument === field ? "pointer-events-none opacity-50" : ""
+                  }`}
+                >
+                  {uploadingDocument === field ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                  {uploadingDocument === field ? "Uploading..." : formData[field] ? "Replace document" : "Choose file"}
+                </label>
+                {formData[field] ? (
+                  <a
+                    href={formData[field]}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm font-medium text-primary hover:underline"
+                  >
+                    View uploaded file
+                  </a>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Not submitted</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {verificationDocumentsChanged && !user?.verified && (
+          <button
+            type="button"
+            onClick={handleSaveDocuments}
+            disabled={isSavingDocuments || uploadingDocument !== null || !hasProviderProfile}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSavingDocuments ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {isSavingDocuments ? "Saving documents..." : "Save verification documents"}
+          </button>
+        )}
+      </motion.section>
 
       {/* Verification Status (Read Only) */}
       <motion.div

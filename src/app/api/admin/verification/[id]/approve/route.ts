@@ -13,6 +13,21 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       return NextResponse.json({ message: "Professional not found" }, { status: 404 });
     }
 
+    const missingDocuments = [
+      !/^\d{11}$/.test(professional.nin || "") && "valid 11-digit NIN number",
+      !professional.ninImage && "NIN document",
+      !professional.faceImage && "selfie",
+      !professional.address && "residential address",
+      !professional.proofOfAddress && "proof of address",
+    ].filter(Boolean);
+
+    if (missingDocuments.length > 0) {
+      return NextResponse.json(
+        { success: false, message: `Cannot approve yet. Missing: ${missingDocuments.join(", ")}.` },
+        { status: 400 },
+      );
+    }
+
     // Approve the professional
     const updatedProf = await prisma.professional.update({
       where: { id },

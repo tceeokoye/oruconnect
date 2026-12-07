@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import cloudinary from "@/lib/cloudinary";
+import cloudinary, { getCloudinaryTimestamp } from "@/lib/cloudinary";
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,11 +16,12 @@ export async function POST(request: NextRequest) {
     // Safely convert buffer to a Base64 data URI format for Cloudinary
     const base64Data = buffer.toString('base64');
     const fileUri = `data:${file.type};base64,${base64Data}`;
+    const timestamp = await getCloudinaryTimestamp();
 
     return new Promise((resolve, reject) => {
       cloudinary.uploader.upload(
         fileUri,
-        { folder: 'oruconnect', resource_type: "auto" },
+        { folder: 'oruconnect', resource_type: "auto", timestamp },
         (error, result) => {
           if (error) {
             console.error("Cloudinary Upload Error:", error);

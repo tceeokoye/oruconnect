@@ -23,6 +23,8 @@ async function postHandler(request: NextRequest, auth: any) {
         status: "open",
         clientId: auth.userId, 
         targetProviderId: body.targetProviderId || null,
+        attachments: body.attachments || [],
+        videoUrl: body.videoUrl || null,
       }
     });
 

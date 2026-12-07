@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button"
 import { useDispatch } from "react-redux"
 import { setUser } from "@/store/slices/auth-slice"
 import axios from "axios"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 import { NIGERIAN_STATES } from "@/lib/constants/nigerian-states"
+import { AnimatedSelect } from "@/components/animated-select"
 
 export default function ClientProfilePage() {
   const [loading, setLoading] = useState(true)
@@ -68,10 +71,10 @@ export default function ClientProfilePage() {
       
       if (res.data.success) {
         setProfilePhoto(res.data.data.url)
-        toast.success("Profile photo uploaded")
+        showSuccessModal("Profile photo uploaded")
       }
     } catch (error) {
-      toast.error("Failed to upload image")
+      showRequestError(error, "Failed to upload image")
     } finally {
       setUploadingImage(false)
     }
@@ -91,7 +94,7 @@ export default function ClientProfilePage() {
       const res = await axios.put("/api/client/profile", payload)
       
       if (res.data.success) {
-        toast.success("Profile updated successfully!")
+        showSuccessModal("Profile updated successfully!")
         // Update local Redux state so navbar reflects changes if needed
         dispatch(setUser(res.data.data))
       }
@@ -202,7 +205,7 @@ export default function ClientProfilePage() {
 
                 <div className="space-y-2">
                   <label className="text-sm font-semibold">State</label>
-                  <select
+                  <AnimatedSelect
                     {...register("state", { required: true })}
                     className="w-full px-4 py-2.5 bg-background text-foreground border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none"
                   >
@@ -210,12 +213,12 @@ export default function ClientProfilePage() {
                     {Object.keys(NIGERIAN_STATES).sort().map(s => (
                       <option key={s} value={s}>{s}</option>
                     ))}
-                  </select>
+                  </AnimatedSelect>
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-sm font-semibold">City / LGA</label>
-                  <select
+                  <AnimatedSelect
                     {...register("city", { required: true })}
                     className="w-full px-4 py-2.5 bg-background text-foreground border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none"
                     disabled={!watchState}
@@ -228,7 +231,7 @@ export default function ClientProfilePage() {
                     ) : (
                       <option disabled>Select a state first</option>
                     )}
-                  </select>
+                  </AnimatedSelect>
                 </div>
               </div>
 

@@ -1,13 +1,13 @@
 import { type NextRequest, NextResponse } from "next/server";
 import connectToDB from "@/lib/db";
 import TwoFactorAuth from "@/models/two-factor-auth";
-import { extractUserId } from "@/lib/validation";
+import { extractUserId } from "@/lib/request-auth";
 
 export async function PUT(request: NextRequest) {
   try {
     await connectToDB();
 
-    const userId = extractUserId(request);
+    const userId = await extractUserId(request);
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }

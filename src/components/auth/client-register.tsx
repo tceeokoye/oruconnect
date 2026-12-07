@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
+import { AnimatedSelect } from "@/components/animated-select"
 import { motion } from "framer-motion"
 import { z } from "zod"
 import { NIGERIAN_STATES } from "@/lib/constants/nigerian-states"
 import { ArrowLeft, ArrowRight, Loader2, CheckCircle } from "lucide-react"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 
 const clientRegisterSchema = z
   .object({
@@ -62,15 +64,13 @@ export default function ClientRegister() {
       const result = await response.json()
 
       if (response.ok) {
-        toast.success("Registration successful! Check your email to verify your account.")
         setRegisteredEmail(data.email)
         setShowSuccess(true)
       } else {
-        toast.error(result.message || "Registration failed")
+        await showResponseError(response, result.message || "Registration failed")
       }
     } catch (error) {
-      toast.error("An error occurred. Please try again.")
-      console.log("errorsss:", error)
+      showRequestError(error, "Registration failed. Please try again.")
     } finally {
       setIsLoading(false)
     }
@@ -174,9 +174,8 @@ export default function ClientRegister() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-2">State</label>
-                <select
-                  {...register("state")}
-                  onChange={(e) => setSelectedState(e.target.value)}
+                <AnimatedSelect
+                  {...register("state", { onChange: (e) => setSelectedState(e.target.value) })}
                   className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 bg-background"
                 >
                   <option value="">Select state</option>
@@ -185,13 +184,13 @@ export default function ClientRegister() {
                       {state}
                     </option>
                   ))}
-                </select>
+                </AnimatedSelect>
                 {errors.state && <p className="text-destructive text-sm mt-1">{errors.state.message}</p>}
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-2">City</label>
-                <select
+                <AnimatedSelect
                   {...register("city")}
                   disabled={!selectedState}
                   className="w-full px-4 py-2.5 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 bg-background disabled:opacity-50"
@@ -203,7 +202,7 @@ export default function ClientRegister() {
                         {city}
                       </option>
                     ))}
-                </select>
+                </AnimatedSelect>
                 {errors.city && <p className="text-destructive text-sm mt-1">{errors.city.message}</p>}
               </div>
             </div>

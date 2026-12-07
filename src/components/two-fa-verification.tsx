@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Shield, ArrowRight, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import axios from 'axios';
+import { showRequestError } from '@/lib/request-error-modal';
 
 interface TwoFAVerificationProps {
   email: string;
@@ -43,7 +44,7 @@ export function TwoFAVerification({
         // Show the setup confirmation and wait for them to enter the verification code
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to setup 2FA');
+      showRequestError(err, 'Failed to setup 2FA');
     } finally {
       setLoading(false);
     }
@@ -74,7 +75,7 @@ export function TwoFAVerification({
         onVerified(tempToken);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid verification code');
+      showRequestError(err, 'Invalid verification code');
     } finally {
       setLoading(false);
     }
@@ -159,7 +160,7 @@ export function TwoFAVerification({
           animate={{ opacity: 1 }}
           className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2"
         >
-          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
+          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 shrink-0" />
           <p className="text-sm text-red-700">{error}</p>
         </motion.div>
       )}

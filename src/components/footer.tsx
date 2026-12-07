@@ -7,7 +7,6 @@ import { Mail, Phone, MapPin, Facebook, Twitter, Instagram, Linkedin } from "luc
 import { useSelector } from "react-redux"
 import type { RootState } from "@/store"
 
-import LogoIcon from "@/assets/logo/Artboardwhite.svg"
 import LogoTextWhite from "@/assets/logo/ORUCONNECT WHITE.svg"
 import LogoTextColor from "@/assets/logo/ORUCONNECT.svg"
 
@@ -29,15 +28,12 @@ export function Footer() {
         <div className="grid md:grid-cols-4 gap-8 mb-8">
           {/* Brand */}
           <div className="space-y-3">
-            <Link href="/" className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold shrink-0">
-                <Image src={LogoIcon} alt="logo" height={32} width={24}/>
-              </div>
+            <Link href="/" className="flex items-center mb-4">
               <div className="dark:hidden block">
-                <Image src={LogoTextColor} alt="OruConnect Logo" height={24} width={115}/>
+                <Image src={LogoTextColor} alt="OruConnect Logo" height={15} width={115}/>
               </div>
               <div className="hidden dark:block">
-                <Image src={LogoTextWhite} alt="OruConnect Logo" height={24} width={115}/>
+                <Image src={LogoTextWhite} alt="OruConnect Logo" height={15} width={115}/>
               </div>
             </Link>
             <p className="text-sm text-muted-foreground">Verified Businesses. Trusted Results.</p>
@@ -63,7 +59,10 @@ export function Footer() {
             <ul className="space-y-2 text-sm">
               {(user?.role !== "PROFESSIONAL") && (
                 <li>
-                  <Link href="/providers" className="text-muted-foreground hover:text-foreground">
+                  <Link
+                    href={user?.role === "USER" ? "/dashboard/client/providers" : "/providers"}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
                     Find Providers
                   </Link>
                 </li>
@@ -120,15 +119,15 @@ export function Footer() {
             <h4 className="font-semibold mb-3">Contact</h4>
             <ul className="space-y-2 text-sm">
               <li className="flex gap-2 text-muted-foreground">
-                <Mail className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <Mail className="w-4 h-4 shrink-0 mt-0.5" />
                 support@oruconnect.com
               </li>
               <li className="flex gap-2 text-muted-foreground">
-                <Phone className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <Phone className="w-4 h-4 shrink-0 mt-0.5" />
                 +234 800 123 4567
               </li>
               <li className="flex gap-2 text-muted-foreground">
-                <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
                 Lagos, Nigeria
               </li>
             </ul>

@@ -113,14 +113,26 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-poppins: "Poppins", "Poppins Fallback";
-  --font-inter: "Inter", "Inter Fallback";
+  --font-poppins: "Poppins", Arial, sans-serif;
+  --font-inter: "Inter", Arial, sans-serif;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+
+  input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
   body {
     @apply bg-background text-foreground;
   }

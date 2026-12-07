@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { useDispatch, useSelector } from "react-redux"
+import { useDispatch } from "react-redux"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
@@ -11,21 +11,47 @@ import { motion } from "framer-motion"
 import { loginSchema, type LoginFormData } from "@/lib/validation/schemas"
 import { setUser, setToken } from "@/store/slices/auth-slice"
 import { Mail, Lock, ArrowRight, Loader2 } from "lucide-react"
-import type { RootState } from "@/store"
+import GoogleAuthButton from "@/components/auth/google-auth-button"
+import { getAuthRedirectPath } from "@/lib/auth-redirect"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 
 export default function LoginPage() {
   const router = useRouter()
   const dispatch = useDispatch()
   const [isLoading, setIsLoading] = useState(false)
+  const [googleError, setGoogleError] = useState("")
 
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   })
+
+  const handleGoogleCredential = async (credential: string) => {
+    setGoogleError("")
+    setIsLoading(true)
+    try {
+      const response = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.message || "Google sign-in failed.")
+
+      dispatch(setToken(result.token))
+      dispatch(setUser(result.user))
+      router.replace(getAuthRedirectPath(result.user.role))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Google sign-in failed."
+      setGoogleError(message)
+      showRequestError(error, "Google sign-in failed.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true)
@@ -43,19 +69,12 @@ export default function LoginPage() {
           dispatch(setUser(result.user))
           toast.success("Login successful!")
 
-          const roleRoutes: Record<string, string> = {
-            super_admin: "/admin/dashboard",
-            admin: "/admin/dashboard",
-            sub_admin: "/admin/dashboard",
-            provider: "/dashboard",
-            client: "/",
-          }
-          router.push(roleRoutes[result.user.role] || "/")
+          router.replace(getAuthRedirectPath(result.user.role))
         } else {
-          toast.error(result.message || "Login failed")
+          await showResponseError(response, result.message || "Login failed")
         }
     } catch (error) {
-      toast.error("An error occurred. Please try again.")
+      showRequestError(error, "Login failed. Please try again.")
     } finally {
       setIsLoading(false)
     }
@@ -113,6 +132,11 @@ export default function LoginPage() {
             />
           </div>
           {errors.password && <p className="text-destructive text-sm mt-1">{errors.password.message}</p>}
+          <div className="mt-2 text-right">
+            <Link href="/auth/forgot-password" className="text-sm font-medium text-primary hover:underline">
+              Forgot password?
+            </Link>
+          </div>
         </motion.div>
 
         <motion.button
@@ -135,6 +159,16 @@ export default function LoginPage() {
           )}
         </motion.button>
       </form>
+
+      {googleError && <p role="alert" className="text-center text-sm text-destructive">{googleError}</p>}
+
+      <div className="relative flex items-center">
+        <div className="flex-1 border-t border-border" />
+        <span className="px-3 text-xs uppercase text-muted-foreground">or</span>
+        <div className="flex-1 border-t border-border" />
+      </div>
+
+      <GoogleAuthButton onCredential={handleGoogleCredential} mode="signin_with" disabled={isLoading} />
 
       <p className="text-center text-sm text-muted-foreground">
         Don't have an account?{" "}

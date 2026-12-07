@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDB from '@/lib/db';
 import HelpTicket from '@/models/help-ticket';
 import { validateCreateHelpTicket } from '@/lib/validation';
-import { extractUserId } from '@/lib/validation';
+import { extractUserId } from '@/lib/request-auth';
 
 export async function GET(request: NextRequest) {
   try {
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   try {
     await connectToDB();
 
-    const userId = extractUserId(request);
+    const userId = await extractUserId(request);
     if (!userId) {
       return NextResponse.json(
         { error: 'Unauthorized' },

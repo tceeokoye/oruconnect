@@ -85,14 +85,15 @@ export interface ProviderPost {
   providerAvatar?: string
   businessName: string
   verified: boolean
-  type: "text" | "video" | "video_with_text"
+  type: "text" | "video" | "video_with_text" | "image" | "images_with_text"
   caption: string
   category: string            // added category
   state: string               // added state
   mediaUrl?: string
+  mediaUrls?: string[]
   mediaThumbnail?: string
   mediaType?: "video" | "image"
-  status: "pending" | "approved" | "hidden" | "rejected"
+  status: "draft" | "pending" | "approved" | "hidden" | "rejected"
   likes: number
   comments: number
   shares: number

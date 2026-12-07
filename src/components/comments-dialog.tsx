@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Send, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 import { useSelector } from "react-redux"
 import type { RootState } from "@/store"
 import type { Comment } from "@/types"
@@ -75,13 +77,13 @@ export default function CommentsDialog({
         const data = await response.json()
         setComments([...comments, data.comment])
         setCommentText("")
-        toast.success("Comment added!")
+        showSuccessModal("Comment added!")
         onCommentAdded?.(comments.length + 1)
       } else {
-        toast.error("Failed to post comment")
+        await showResponseError(response, "Failed to post comment")
       }
     } catch (error) {
-      toast.error("An error occurred")
+      showRequestError(error, "Failed to post comment")
     } finally {
       setIsSubmitting(false)
     }
@@ -157,7 +159,7 @@ export default function CommentsDialog({
 
             
             {user && (
-              <div className="border-t border-border p-4 space-y-3 flex-shrink-0 bg-background">
+              <div className="border-t border-border p-4 space-y-3 shrink-0 bg-background">
                 <textarea
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}

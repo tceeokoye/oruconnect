@@ -3,7 +3,7 @@ import connectToDB from '@/lib/db';
 import HelpTicket from '@/models/help-ticket';
 import Admin from '@/models/admin';
 import { createAndDeliverNotification } from '@/lib/notification-service';
-import { extractUserId } from '@/lib/validation';
+import { extractUserId } from '@/lib/request-auth';
 
 export async function POST(
   request: NextRequest,
@@ -12,7 +12,7 @@ export async function POST(
   try {
     await connectToDB();
 
-    const adminId = extractUserId(request);
+    const adminId = await extractUserId(request);
     if (!adminId) {
       return NextResponse.json(
         { error: 'Unauthorized' },

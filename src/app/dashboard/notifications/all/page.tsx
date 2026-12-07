@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Bell, Trash2, Filter, Loader2 } from 'lucide-react';
+import { ArrowLeft, Bell, Search, Trash2, Loader2 } from 'lucide-react';
 import axios from 'axios';
+import { showRequestError } from '@/lib/request-error-modal';
 
 interface Notification {
   _id: string;
@@ -15,11 +17,14 @@ interface Notification {
 }
 
 export default function AllNotificationsPage() {
+  const router = useRouter();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     fetchNotifications();
@@ -63,7 +68,7 @@ export default function AllNotificationsPage() {
       await axios.delete(`/api/notifications/${notificationId}`);
       fetchNotifications();
     } catch (error) {
-      console.error('Failed to delete notification:', error);
+      showRequestError(error, 'Failed to delete notification');
     }
   };
 
@@ -91,23 +96,58 @@ export default function AllNotificationsPage() {
     }).format(date);
   };
 
+  const visibleNotifications = notifications.filter((notification) => {
+    const query = searchTerm.trim().toLowerCase();
+    return !query || `${notification.title} ${notification.message} ${notification.type}`.toLowerCase().includes(query);
+  });
+
   return (
-    <div className="max-w-6xl mx-auto p-6">
+    <div className="mx-auto w-full max-w-4xl overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6">
       {/* Header */}
-      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
-        <div className="flex items-center justify-between">
+      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-5 sm:mb-8">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Bell className="w-8 h-8 text-blue-600" />
-            <h1 className="text-3xl font-bold text-gray-900">All Notifications</h1>
+            <button
+              type="button"
+              onClick={() => window.history.length > 1 ? router.back() : router.push('/dashboard/client')}
+              aria-label="Go back"
+              className="rounded-full p-2 text-foreground transition-colors hover:bg-muted"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Notifications</h1>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchOpen((open) => !open);
+              if (searchOpen) setSearchTerm('');
+            }}
+            aria-label={searchOpen ? "Close notification search" : "Search notifications"}
+            aria-expanded={searchOpen}
+            className="rounded-full p-2 text-foreground transition-colors hover:bg-muted"
+          >
+            <Search className="h-5 w-5" />
+          </button>
         </div>
+        {searchOpen && (
+          <input
+            autoFocus
+            type="search"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Search notifications"
+            aria-label="Search notifications"
+            className="mt-3 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/40"
+          />
+        )}
       </motion.div>
 
       {/* Filter Tabs */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="mb-6 flex gap-3 flex-wrap"
+        className="mb-4 flex min-w-0 gap-2 overflow-x-auto pb-2 sm:mb-6 sm:gap-3"
       >
         {[
           { value: 'all', label: 'All' },
@@ -120,10 +160,10 @@ export default function AllNotificationsPage() {
               setFilter(tab.value);
               setPage(1);
             }}
-            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
               filter === tab.value
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted text-foreground hover:bg-muted/70'
             }`}
           >
             {tab.label}
@@ -132,7 +172,7 @@ export default function AllNotificationsPage() {
       </motion.div>
 
       {/* Notifications List */}
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-2 sm:space-y-3">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
@@ -142,49 +182,58 @@ export default function AllNotificationsPage() {
             <Bell className="w-16 h-16 mx-auto mb-4 opacity-30" />
             <p className="text-gray-500 text-lg">No notifications yet</p>
           </div>
+        ) : visibleNotifications.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-muted-foreground">No notifications match your search</p>
+          </div>
         ) : (
           <>
-            {notifications.map((notification, index) => (
+            {visibleNotifications.map((notification, index) => (
               <motion.div
                 key={notification._id}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.05 }}
-                className={`p-4 rounded-lg border-l-4 transition-colors ${
-                  notification.isRead ? 'bg-gray-50 border-gray-300' : 'bg-blue-50 border-blue-500'
+                className={`min-w-0 rounded-xl border-l-4 p-3 transition-colors sm:p-4 ${
+                  notification.isRead ? 'bg-muted/40 border-border' : 'bg-primary/5 border-primary'
                 }`}
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <span className={`px-2 py-1 rounded text-xs font-medium ${getTypeColor(notification.type)}`}>
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-background text-primary">
+                    <Bell className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <span className={`rounded px-2 py-1 text-[10px] font-medium ${getTypeColor(notification.type)}`}>
                         {notification.type.replace('_', ' ').toUpperCase()}
                       </span>
                       {!notification.isRead && (
-                        <div className="w-2 h-2 bg-blue-500 rounded-full" />
+                        <span className="h-2 w-2 rounded-full bg-primary" aria-label="Unread" />
                       )}
                     </div>
-                    <h3 className="font-semibold text-gray-900">{notification.title}</h3>
-                    <p className="text-gray-600 text-sm mt-1">{notification.message}</p>
-                    <p className="text-gray-400 text-xs mt-2">{formatDate(notification.createdAt)}</p>
-                  </div>
-
-                  <div className="flex gap-2">
-                    {!notification.isRead && (
-                      <button
-                        onClick={() => markAsRead(notification._id)}
-                        className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-                      >
-                        Mark Read
-                      </button>
-                    )}
-                    <button
-                      onClick={() => deleteNotification(notification._id)}
-                      className="p-2 text-gray-400 hover:text-red-500 transition-colors"
-                      title="Delete notification"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <h3 className="break-words text-sm font-semibold text-foreground sm:text-base">{notification.title}</h3>
+                    <p className="mt-1 break-words text-sm text-muted-foreground">{notification.message}</p>
+                    <div className="mt-3 flex min-w-0 items-center justify-between gap-2">
+                      <p className="min-w-0 text-xs text-muted-foreground">{formatDate(notification.createdAt)}</p>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {!notification.isRead && (
+                          <button
+                            onClick={() => markAsRead(notification._id)}
+                            className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10"
+                          >
+                            Mark read
+                          </button>
+                        )}
+                        <button
+                          onClick={() => deleteNotification(notification._id)}
+                          className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          title="Delete notification"
+                          aria-label="Delete notification"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </motion.div>

@@ -4,6 +4,8 @@ const EMAIL_USER = process.env.GMAIL_USER || process.env.SMTP_USER || "";
 const EMAIL_PASSWORD = process.env.GMAIL_PASS || process.env.SMTP_PASS || "";
 const EMAIL_FROM = process.env.EMAIL_FROM || '"OruConnect" <no-reply@oruconnect.com>';
 
+export const isEmailConfigured = () => Boolean(EMAIL_USER && EMAIL_PASSWORD);
+
 const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
   port: 587,
@@ -32,6 +34,78 @@ export const sendEmail = async (params: EmailParams) => {
     return { success: false, error };
   }
 };
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character];
+  });
+
+export const sendLoginAlertEmail = (
+  email: string,
+  firstName: string,
+  signInTime: string,
+  recoveryLink: string,
+) =>
+  sendEmail({
+    to: email,
+    subject: "New sign-in to your OruConnect account",
+    html: `
+      <!DOCTYPE html>
+      <html>
+        <body style="font-family: Arial, sans-serif; color: #333; line-height: 1.6;">
+          <div style="max-width: 600px; margin: 0 auto; padding: 24px;">
+            <h1 style="color: #222;">New sign-in to OruConnect</h1>
+            <p>Hi ${escapeHtml(firstName || "there")},</p>
+            <p>Your OruConnect account was just signed in to at ${escapeHtml(signInTime)} UTC.</p>
+            <p>If this was you, no action is needed. If it wasn’t you, secure your account now. You’ll be asked to choose a new password, and all active sessions will be signed out.</p>
+            <p style="margin: 28px 0;">
+              <a href="${escapeHtml(recoveryLink)}" style="background: #166534; color: #fff; padding: 12px 20px; border-radius: 6px; text-decoration: none;">
+                This wasn’t me — secure my account
+              </a>
+            </p>
+            <p>This link expires in 60 minutes and can only be used once.</p>
+            <p>If the button doesn’t work, copy this link into your browser:<br />${escapeHtml(recoveryLink)}</p>
+          </div>
+        </body>
+      </html>
+    `,
+  });
+
+export const sendPasswordResetEmail = (
+  email: string,
+  firstName: string,
+  resetLink: string,
+) =>
+  sendEmail({
+    to: email,
+    subject: "Reset your OruConnect password",
+    html: `
+      <!DOCTYPE html>
+      <html lang="en">
+        <body style="font-family: Arial, sans-serif; color: #1b2441; line-height: 1.6;">
+          <div style="max-width: 600px; margin: 0 auto; padding: 24px;">
+            <h1>Reset your password</h1>
+            <p>Hi ${escapeHtml(firstName || "there")},</p>
+            <p>We received a request to reset your OruConnect password. Use the button below to choose a new password.</p>
+            <p style="margin: 28px 0;">
+              <a href="${escapeHtml(resetLink)}" style="background: #1b2441; color: #fff; padding: 12px 20px; border-radius: 6px; text-decoration: none;">
+                Reset password
+              </a>
+            </p>
+            <p>This link expires in 60 minutes and can only be used once. If you did not request a reset, you can ignore this email.</p>
+            <p>If the button doesn’t work, copy this link into your browser:<br />${escapeHtml(resetLink)}</p>
+          </div>
+        </body>
+      </html>
+    `,
+  });
 
 // Email Templates
 

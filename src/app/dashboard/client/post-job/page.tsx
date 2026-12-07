@@ -8,10 +8,14 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Suspense } from "react"
 import { toast } from "sonner"
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
+import { ArrowLeft, ArrowRight, ChevronRight, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useEffect } from "react"
+import { Upload, ImageIcon, Video, X } from "lucide-react"
+import { AnimatedSelect } from "@/components/animated-select"
 
 const jobSchema = z.object({
   title: z.string().min(10, "Title must be at least 10 characters"),
@@ -21,7 +25,8 @@ const jobSchema = z.object({
   timeline: z.string().min(1, "Timeline is required"),
   location: z.string().min(1, "Location is required"),
   targetProviderId: z.optional(z.string()),
-  attachments: z.optional(z.string()),
+  attachments: z.optional(z.array(z.string())),
+  videoUrl: z.optional(z.string().nullable()),
 })
 
 type JobFormData = z.infer<typeof jobSchema>
@@ -34,11 +39,18 @@ function PostJobForm() {
   const [searchQuery, setSearchQuery] = useState("")
   const [searchCategory, setSearchCategory] = useState("")
   const [searchSubcategory, setSearchSubcategory] = useState("")
-  const [searchLocation, setSearchLocation] = useState("")
   const [categories, setCategories] = useState<any[]>([])
   
   const [providers, setProviders] = useState<any[]>([])
   const [searching, setSearching] = useState(false)
+
+  // Media state
+  const [mediaType, setMediaType] = useState<"image" | "video">("image")
+  const [videoPreview, setVideoPreview] = useState<string>("")
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  const [imageFiles, setImageFiles] = useState<File[]>([])
+  const [imagePreviews, setImagePreviews] = useState<string[]>([])
+  const mediaPreset = searchParams?.get("media")
   
   const {
     register,
@@ -61,6 +73,13 @@ function PostJobForm() {
   }, [searchParams, setValue])
 
   useEffect(() => {
+    if (mediaPreset === "image" || mediaPreset === "video") {
+      setMediaType(mediaPreset)
+      setStep(3)
+    }
+  }, [mediaPreset])
+
+  useEffect(() => {
     const fetchCategories = async () => {
       try {
         const res = await fetch("/api/categories")
@@ -76,6 +95,7 @@ function PostJobForm() {
   }, [])
 
   const selectedProviderId = watch("targetProviderId")
+  const jobLocation = watch("location")
 
   const searchProviders = async () => {
     setSearching(true)
@@ -84,7 +104,7 @@ function PostJobForm() {
       if (searchQuery) params.append("q", searchQuery)
       if (searchCategory) params.append("category", searchCategory)
       if (searchSubcategory) params.append("subcategory", searchSubcategory)
-      if (searchLocation) params.append("location", searchLocation)
+      if (jobLocation?.trim()) params.append("location", jobLocation.trim())
 
       const res = await fetch(`/api/providers/search?${params.toString()}`)
       const data = await res.json()
@@ -98,24 +118,142 @@ function PostJobForm() {
     }
   }
 
+  const handleVideoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+      toast.error("Please upload a valid video file (MP4, WebM, or MOV)")
+      e.target.value = ""
+      return
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error("Video must be less than 50MB")
+      e.target.value = ""
+      return
+    }
+
+    const previewUrl = URL.createObjectURL(file)
+    const video = document.createElement("video")
+    video.preload = "metadata"
+    video.onloadedmetadata = () => {
+      if (video.duration > 6 * 60) {
+        URL.revokeObjectURL(previewUrl)
+        toast.error("Video must be 6 minutes or shorter")
+        e.target.value = ""
+        return
+      }
+
+      setVideoFile(file)
+      setVideoPreview((previousPreview) => {
+        if (previousPreview) URL.revokeObjectURL(previousPreview)
+        return previewUrl
+      })
+    }
+    video.onerror = () => {
+      URL.revokeObjectURL(previewUrl)
+      toast.error("Could not read video duration. Please choose another video.")
+      e.target.value = ""
+    }
+    video.src = previewUrl
+  }
+
+  const handleImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return
+
+    const selectedFiles = Array.from(e.target.files)
+    
+    if (imageFiles.length + selectedFiles.length > 4) {
+      toast.error("You can only upload a maximum of 4 images.")
+      return
+    }
+
+    const validFiles: File[] = []
+    const newPreviews: string[] = []
+
+    for (const file of selectedFiles) {
+      if (!file.type.startsWith("image/")) {
+        toast.error("One or more files have an invalid image format.")
+        continue
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("Each image must be less than 10MB.")
+        continue
+      }
+      validFiles.push(file)
+      newPreviews.push(URL.createObjectURL(file))
+    }
+
+    setImageFiles((prev) => [...prev, ...validFiles])
+    setImagePreviews((prev) => [...prev, ...newPreviews])
+  }
+
+  const removeImage = (index: number) => {
+    setImageFiles((prev) => prev.filter((_, i) => i !== index))
+    setImagePreviews((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const uploadToCloudinary = async (file: File): Promise<string> => {
+    const sigRes = await fetch("/api/upload/signature")
+    const sigData = await sigRes.json()
+
+    if (!sigData.success) {
+      throw new Error(sigData.error || "Secure upload initialization failed.")
+    }
+
+    const formData = new FormData()
+    formData.append("file", file)
+    formData.append("api_key", sigData.api_key)
+    formData.append("timestamp", sigData.timestamp.toString())
+    formData.append("signature", sigData.signature)
+    formData.append("folder", "oruconnect")
+
+    const cloudinaryRes = await fetch(
+      `https://api.cloudinary.com/v1_1/${sigData.cloud_name}/auto/upload`,
+      { method: "POST", body: formData }
+    )
+    
+    const uploadData = await cloudinaryRes.json()
+    if (!cloudinaryRes.ok) {
+      throw new Error(uploadData.error?.message || "Media upload failed.")
+    }
+    return uploadData.secure_url
+  }
+
   const onSubmit = async (data: JobFormData) => {
     setIsLoading(true)
     try {
-      // Mock API call
+      let finalVideoUrl: string | null = null;
+      let finalImageUrls: string[] = [];
+
+      if (mediaType === "video" && videoFile) {
+        finalVideoUrl = await uploadToCloudinary(videoFile)
+      } else if (mediaType === "image" && imageFiles.length > 0) {
+        const uploadPromises = imageFiles.map((file) => uploadToCloudinary(file))
+        const results = await Promise.all(uploadPromises)
+        finalImageUrls = results
+      }
+
+      const payload = {
+        ...data,
+        videoUrl: finalVideoUrl,
+        attachments: finalImageUrls,
+      }
+
       const response = await fetch("/api/jobs/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       })
 
       if (response.ok) {
-        toast.success("Job posted successfully!")
+        showSuccessModal("Job posted successfully!")
         router.push("/dashboard/client/jobs")
       } else {
-        toast.error("Failed to post job")
+        await showResponseError(response, "Failed to post job")
       }
     } catch (error) {
-      toast.error("An error occurred")
+      showRequestError(error, "Failed to post job")
     } finally {
       setIsLoading(false)
     }
@@ -123,16 +261,26 @@ function PostJobForm() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-2xl mx-auto px-4 py-12 space-y-6">
-        {/* Back Button */}
-        <Link href="/dashboard/client/jobs" className="flex items-center gap-2 text-primary hover:underline w-fit">
-          <ArrowLeft className="w-4 h-4" />
-          Back to Jobs
-        </Link>
+      <nav aria-label="Breadcrumb" className="px-4 pt-6 md:px-8">
+        <ol className="flex items-center gap-2 text-sm text-muted-foreground">
+          <li>
+            <Link href="/dashboard/client/jobs" className="transition-colors hover:text-foreground">
+              My Jobs
+            </Link>
+          </li>
+          <li aria-hidden="true">
+            <ChevronRight className="h-4 w-4" />
+          </li>
+          <li aria-current="page" className="font-medium text-foreground">
+            Post a New Job
+          </li>
+        </ol>
+      </nav>
 
+      <div className="mx-auto max-w-2xl space-y-6 px-4 py-8">
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
-          <h1 className="text-3xl font-bold">Post a New Job</h1>
+          <h1 className="text-2xl font-medium tracking-tight">Post a New Job</h1>
           <p className="text-muted-foreground mt-1">Step {step} of 3</p>
         </motion.div>
 
@@ -178,7 +326,7 @@ function PostJobForm() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-2">Category</label>
-                  <select
+                  <AnimatedSelect
                     {...register("category")}
                     className="w-full px-4 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                   >
@@ -187,7 +335,7 @@ function PostJobForm() {
                     <option value="plumbing">Plumbing</option>
                     <option value="carpentry">Carpentry</option>
                     <option value="cleaning">Cleaning</option>
-                  </select>
+                  </AnimatedSelect>
                   {errors.category && <p className="text-destructive text-sm mt-1">{errors.category.message}</p>}
                 </div>
 
@@ -202,6 +350,17 @@ function PostJobForm() {
                   {errors.budget && <p className="text-destructive text-sm mt-1">{errors.budget.message}</p>}
                 </div>
               </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Job Location</label>
+                <input
+                  type="text"
+                  placeholder="e.g., Lagos, Nigeria"
+                  {...register("location")}
+                  className="w-full px-4 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
+                />
+                {errors.location && <p className="text-destructive text-sm mt-1">{errors.location.message}</p>}
+              </div>
           </motion.div>
 
           {/* Step 2: Target Provider (Optional) */}
@@ -212,13 +371,15 @@ function PostJobForm() {
           >
               <div>
                 <label className="block text-sm font-medium mb-1">Directly Assign to Provider (Optional)</label>
-                <p className="text-xs text-muted-foreground mb-4">You can search for a specific provider to send this job request directly to them.</p>
+                <p className="text-xs text-muted-foreground mb-4">
+                  Providers are matched to your job location{jobLocation ? ` (${jobLocation})` : ""}. You can narrow the results by category or name.
+                </p>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                   {/* Category Filter */}
                   <div>
                     <label className="text-xs font-semibold mb-1 block">Category</label>
-                    <select
+                    <AnimatedSelect
                       value={searchCategory}
                       onChange={(e) => {
                         setSearchCategory(e.target.value)
@@ -230,14 +391,14 @@ function PostJobForm() {
                       {categories.map((c: any) => (
                         <option key={c.id} value={c.name.toLowerCase()}>{c.name}</option>
                       ))}
-                    </select>
+                    </AnimatedSelect>
                   </div>
 
                   {/* Subcategory Filter */}
                   {searchCategory && categories.find(c => c.name.toLowerCase() === searchCategory)?.subcategories?.length > 0 && (
                     <div>
                       <label className="text-xs font-semibold mb-1 block">Subcategory</label>
-                      <select
+                      <AnimatedSelect
                         value={searchSubcategory}
                         onChange={(e) => setSearchSubcategory(e.target.value)}
                         className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
@@ -248,22 +409,10 @@ function PostJobForm() {
                           ?.subcategories.map((sub: any) => (
                             <option key={sub.id} value={sub.name.toLowerCase()}>{sub.name}</option>
                           ))}
-                      </select>
+                      </AnimatedSelect>
                     </div>
                   )}
 
-                  {/* Location Filter */}
-                  <div className={!searchCategory ? "md:col-span-1" : "md:col-span-2"}>
-                    <label className="text-xs font-semibold mb-1 block">Location / City</label>
-                    <input
-                      type="text"
-                      value={searchLocation}
-                      onChange={(e) => setSearchLocation(e.target.value)}
-                      placeholder="e.g. Lagos"
-                      className="w-full px-3 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
-                      onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), searchProviders())}
-                    />
-                  </div>
                 </div>
 
                 <div className="flex gap-2">
@@ -341,7 +490,7 @@ function PostJobForm() {
           >
               <div>
                 <label className="block text-sm font-medium mb-2">Timeline</label>
-                <select
+                <AnimatedSelect
                   {...register("timeline")}
                   className="w-full px-4 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                 >
@@ -350,29 +499,101 @@ function PostJobForm() {
                   <option value="1week">1 Week</option>
                   <option value="2weeks">2 Weeks</option>
                   <option value="flexible">Flexible</option>
-                </select>
+                </AnimatedSelect>
                 {errors.timeline && <p className="text-destructive text-sm mt-1">{errors.timeline.message}</p>}
               </div>
 
-              <div>
-                <label className="block text-sm font-medium mb-2">Job Location</label>
-                <input
-                  type="text"
-                  placeholder="e.g., Lagos, Nigeria"
-                  {...register("location")}
-                  className="w-full px-4 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
-                />
-                {errors.location && <p className="text-destructive text-sm mt-1">{errors.location.message}</p>}
-              </div>
+              <div className="space-y-4">
+                <div className="flex gap-4 mb-2 border-b border-border pb-2">
+                  <button
+                    type="button"
+                    onClick={() => setMediaType("image")}
+                    className={`text-sm font-semibold pb-2 border-b-2 transition-colors ${mediaType === "image" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                  >
+                    Upload Images
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMediaType("video")}
+                    className={`text-sm font-semibold pb-2 border-b-2 transition-colors ${mediaType === "video" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                  >
+                    Upload Video
+                  </button>
+                </div>
 
-              <label className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:bg-muted/50 transition-colors block">
-                <p className="text-sm text-foreground font-semibold">Click to upload reference images or documents (Optional)</p>
-                <input type="file" className="hidden" accept="image/*,.pdf" onChange={(e) => {
-                  if (e.target.files?.[0]) {
-                    toast.success(`Attached: ${e.target.files[0].name}`)
-                  }
-                }} />
-              </label>
+                {mediaType === "image" ? (
+                  <div>
+                    <label className="relative border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary hover:bg-muted/50 transition-colors block mb-4">
+                      <p className="text-sm text-foreground font-semibold">Click to upload reference images (Optional)</p>
+                      <p className="text-xs text-muted-foreground mt-1">Up to 4 images max, 10MB each</p>
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept="image/*"
+                        multiple
+                        disabled={imageFiles.length >= 4}
+                        onChange={handleImagesChange}
+                      />
+                    </label>
+                    
+                    {imagePreviews.length > 0 && (
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {imagePreviews.map((src, idx) => (
+                          <div key={idx} className="relative aspect-square rounded-lg overflow-hidden border border-border group">
+                            <img src={src} alt={`Upload preview ${idx + 1}`} className="w-full h-full object-cover" />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <button
+                                type="button"
+                                onClick={() => removeImage(idx)}
+                                className="p-2 bg-destructive text-white rounded-full hover:bg-destructive/90 transition-colors"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <div className="relative border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary transition-colors cursor-pointer group">
+                      <input
+                        type="file"
+                        accept="video/*"
+                        onChange={handleVideoChange}
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                      />
+                      {!videoPreview ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <Upload className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors" />
+                          <div>
+                            <p className="text-sm font-medium text-foreground">Click to upload or drag video</p>
+                            <p className="text-xs text-muted-foreground">MP4, WebM, or MOV · Up to 6 minutes · Max 50MB</p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <video src={videoPreview} className="max-h-40 mx-auto rounded" />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              URL.revokeObjectURL(videoPreview)
+                              setVideoPreview("")
+                              setVideoFile(null)
+                            }}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-destructive/10 text-destructive rounded hover:bg-destructive/20 transition-colors relative z-10"
+                          >
+                            <X className="w-4 h-4" />
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </motion.div>
 
           {/* Navigation */}
@@ -394,7 +615,7 @@ function PostJobForm() {
                 onClick={async () => {
                   let isValid = true;
                   if (step === 1) {
-                    isValid = await trigger(["title", "description", "category", "budget"]);
+                    isValid = await trigger(["title", "description", "category", "budget", "location"]);
                   } else if (step === 2) {
                     isValid = await trigger(["targetProviderId"]);
                   }

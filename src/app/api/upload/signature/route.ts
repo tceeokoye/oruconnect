@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import cloudinary from "@/lib/cloudinary";
+import cloudinary, { getCloudinaryTimestamp } from "@/lib/cloudinary";
 
 export async function GET() {
   try {
-    const timestamp = Math.round(new Date().getTime() / 1000);
+    const timestamp = await getCloudinaryTimestamp();
     const api_secret = process.env.CLOUDINARY_API_SECRET;
     
     if (!api_secret) {
@@ -27,6 +27,9 @@ export async function GET() {
     });
   } catch (error) {
     console.error("Cloudinary Signature Generator Error:", error);
-    return NextResponse.json({ success: false, error: "Failed to construct upload signature." }, { status: 500 });
+    return NextResponse.json({
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to construct upload signature.",
+    }, { status: 500 });
   }
 }

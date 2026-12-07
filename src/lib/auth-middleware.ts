@@ -1,13 +1,30 @@
 import { type NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { prisma } from "@/lib/prisma";
+import connectToDB from "@/lib/db";
+import User from "@/models/user";
+import { normalizeRole } from "@/lib/roles";
 
 interface DecodedToken {
   userId: string;
   email: string;
   role: string;
+  tokenVersion?: number;
   iat: number;
   exp: number;
+}
+
+export async function isSessionTokenActive(userId: string, tokenVersion?: number) {
+  if (
+    !userId ||
+    (tokenVersion !== undefined && (!Number.isInteger(tokenVersion) || tokenVersion < 0))
+  ) {
+    return false;
+  }
+
+  await connectToDB();
+  const user = await User.findById(userId).select("tokenVersion").lean();
+  return Boolean(user && (user.tokenVersion ?? 0) === (tokenVersion ?? 0));
 }
 
 /**
@@ -34,20 +51,30 @@ export async function verifyAuth(request: NextRequest) {
       };
     }
 
+    let decoded: DecodedToken;
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || "secret") as DecodedToken;
-      return {
-        authenticated: true,
-        user: decoded,
-        token: decoded,
-      };
+      decoded = jwt.verify(token, process.env.JWT_SECRET || "secret") as DecodedToken;
     } catch (error) {
       return {
         authenticated: false,
         error: "Invalid or expired token",
       };
     }
+
+    if (!(await isSessionTokenActive(decoded.userId, decoded.tokenVersion))) {
+      return {
+        authenticated: false,
+        error: "Session expired. Please sign in again.",
+      };
+    }
+
+    return {
+      authenticated: true,
+      user: decoded,
+      token: decoded,
+    };
   } catch (error) {
+    console.error("Authentication check failed:", error);
     return {
       authenticated: false,
       error: "Authentication check failed",
@@ -63,20 +90,22 @@ export async function verifyRole(
   requiredRoles: string[]
 ) {
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    await connectToDB();
+    const user = await User.findById(userId).select("role").lean();
 
     if (!user) {
       return { authorized: false, error: "User not found" };
     }
 
-    if (!requiredRoles.includes(user.role)) {
+    const userRole = normalizeRole(user.role);
+    if (!requiredRoles.some((role) => normalizeRole(role) === userRole)) {
       return {
         authorized: false,
         error: `Insufficient permissions. Required role: ${requiredRoles.join(" or ")}`,
       };
     }
 
-    return { authorized: true, user };
+    return { authorized: true, user: { id: user._id.toString(), role: userRole } };
   } catch (error) {
     return { authorized: false, error: "Role verification failed" };
   }

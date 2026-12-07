@@ -5,9 +5,12 @@ import { useRouter, usePathname } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 import type { RootState } from "@/store";
 import { tokenActions } from "@/store/slices/auth-slice";
 import { ThemeToggle } from "@/components/theme-toggle";
+import LogoTextWhite from "@/assets/logo/ORUCONNECT WHITE.svg";
+import LogoTextColor from "@/assets/logo/ORUCONNECT.svg";
 import { useIsMobile } from "@/hook/use-responsive";
 import { 
   Menu, 
@@ -87,9 +90,10 @@ export function NavbarResponsive() {
             {/* Logo */}
             <Link
               href="/"
-              className="flex-shrink-0 text-xl sm:text-2xl font-bold text-primary font-poppins hover:opacity-80 transition-opacity"
+              className="shrink-0 hover:opacity-80 transition-opacity"
             >
-              Oru<span className="text-secondary">Connect</span>
+              <Image src={LogoTextColor} alt="OruConnect" width={153} height={20} className="dark:hidden" />
+              <Image src={LogoTextWhite} alt="OruConnect" width={153} height={20} className="hidden dark:block" />
             </Link>
 
             {/* Desktop Navigation */}
@@ -194,7 +198,7 @@ export function NavbarResponsive() {
                             : "text-muted-foreground hover:text-foreground hover:bg-muted"
                         }`}
                       >
-                        <Icon className="w-4 h-4 flex-shrink-0" />
+                        <Icon className="w-4 h-4 shrink-0" />
                         {item.label}
                       </Link>
                     );
@@ -216,7 +220,7 @@ export function NavbarResponsive() {
                           }}
                           className="w-full text-left flex items-center gap-3 px-4 py-2 hover:bg-muted rounded-lg transition-colors"
                         >
-                          <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
+                          <LayoutDashboard className="w-4 h-4 shrink-0" />
                           <span className="text-sm font-medium">Dashboard</span>
                         </button>
                         <button
@@ -226,7 +230,7 @@ export function NavbarResponsive() {
                           }}
                           className="w-full text-left flex items-center gap-3 px-4 py-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                         >
-                          <LogOut className="w-4 h-4 flex-shrink-0" />
+                          <LogOut className="w-4 h-4 shrink-0" />
                           <span className="text-sm font-medium">Logout</span>
                         </button>
                       </div>

@@ -15,8 +15,8 @@ async function getHandler(request: NextRequest) {
     const verifications = professionals.map((prof) => {
       let documentCount = 0;
       if (prof.ninImage) documentCount++;
-      if (prof.cacImage) documentCount++;
       if (prof.faceImage) documentCount++;
+      if (prof.proofOfAddress) documentCount++;
 
       return {
         id: prof.id,
@@ -25,7 +25,6 @@ async function getHandler(request: NextRequest) {
         category: prof.category.name,
         state: prof.state || "N/A",
         nin: prof.nin || "N/A",
-        cacNo: prof.cacImage ? "Provided" : "N/A",
         submittedDate: prof.user.createdAt,
         status: prof.isVerified ? "approved" : "pending",
         documents: documentCount,

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { resolveMongoUri } from "@/lib/mongodb-uri";
 
 type MongooseCache = {
   conn: typeof mongoose | null;
@@ -26,14 +27,10 @@ async function connectToDB() {
     throw new Error("Please define MONGODB_URI in .env");
   }
 
-  // 🔒 Freeze as string (TypeScript now knows)
-  const MONGODB_URI_STRING: string = MONGODB_URI;
-
   if (cached.conn) return cached.conn;
 
   if (!cached.promise) {
-    // ✅ TypeScript is satisfied
-    cached.promise = mongoose.connect(MONGODB_URI_STRING);
+    cached.promise = mongoose.connect(resolveMongoUri(MONGODB_URI));
   }
 
   cached.conn = await cached.promise;

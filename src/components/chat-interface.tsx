@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Paperclip, Smile, Phone, Video } from 'lucide-react';
 import axios from 'axios';
 import { io, Socket } from 'socket.io-client';
+import { showRequestError } from '@/lib/request-error-modal';
 
 interface Message {
   _id: string;
@@ -122,7 +123,7 @@ export function ChatInterface({
         });
       }
     } catch (error) {
-      console.error('Failed to send message:', error);
+      showRequestError(error, 'Failed to send message');
       setNewMessage(messageContent); // Restore on fail
     } finally {
       setSending(false);

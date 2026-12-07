@@ -6,6 +6,8 @@ import { ArrowLeft, FileText, Download, CheckCircle, XCircle, Loader2 } from "lu
 import { useState, useEffect, use } from "react"
 import { toast } from "sonner"
 import axios from "axios"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 import { useRouter } from "next/navigation"
 
 interface VerificationDetail {
@@ -19,7 +21,6 @@ interface VerificationDetail {
   state: string
   city: string
   nin: string
-  cacNo: string
   businessAddress: string
   submittedDate: string
   documents: { name: string; url: string; verified: boolean }[]
@@ -57,10 +58,10 @@ export default function VerificationDetailPage({ params }: { params: Promise<{ i
     setProcessing(true)
     try {
       await axios.post(`/api/admin/verification/${resolvedParams.id}/approve`)
-      toast.success("Business approved successfully!")
+      showSuccessModal("Business approved successfully!")
       router.push("/admin/verifications")
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to approve business")
+    } catch (error) {
+      showRequestError(error, "Failed to approve business")
     } finally {
       setProcessing(false)
     }
@@ -74,10 +75,10 @@ export default function VerificationDetailPage({ params }: { params: Promise<{ i
     setProcessing(true)
     try {
       await axios.post(`/api/admin/verification/${resolvedParams.id}/reject`, { reason: notes })
-      toast.success("Business rejected. The record has been removed.")
+      showSuccessModal("Business rejected. The record has been removed.")
       router.push("/admin/verifications")
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to reject business")
+    } catch (error) {
+      showRequestError(error, "Failed to reject business")
     } finally {
       setProcessing(false)
     }
@@ -135,10 +136,6 @@ export default function VerificationDetailPage({ params }: { params: Promise<{ i
             <p className="text-sm text-muted-foreground">NIN</p>
             <p className="font-medium">{verification.nin}</p>
           </div>
-          <div>
-            <p className="text-sm text-muted-foreground">CAC No.</p>
-            <p className="font-medium">{verification.cacNo}</p>
-          </div>
         </div>
       </motion.div>
 
@@ -160,11 +157,17 @@ export default function VerificationDetailPage({ params }: { params: Promise<{ i
                 key={idx}
                 className="overflow-hidden border border-border rounded-lg bg-muted flex flex-col items-center justify-center p-2"
               >
-                {doc.url.startsWith("data:image") ? (
-                  // Handling base64 encoded images directly
-                  <img src={doc.url} alt={doc.name} className="w-full h-48 object-cover rounded shadow-sm" />
+                {doc.url.startsWith("data:application/pdf") || /\.pdf(?:$|[?#])/i.test(doc.url) ? (
+                  <a
+                    href={doc.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex h-48 w-full flex-col items-center justify-center gap-2 rounded bg-background text-primary hover:underline"
+                  >
+                    <FileText className="h-10 w-10" />
+                    <span>Open PDF</span>
+                  </a>
                 ) : (
-                  // Handling external URL
                   <img src={doc.url} alt={doc.name} className="w-full h-48 object-cover rounded shadow-sm" />
                 )}
                 <div className="w-full p-2 flex justify-between items-center mt-2 bg-card rounded">

@@ -27,13 +27,12 @@ async function getHandler(request: NextRequest, auth: any, context: { params: { 
       state: professional.state || "N/A",
       city: professional.city || "N/A",
       nin: professional.nin || "N/A",
-      cacNo: professional.cacImage ? "Provided" : "N/A",
-      businessAddress: professional.city ? `${professional.city}, ${professional.state}` : "N/A",
+      businessAddress: professional.address || (professional.city ? `${professional.city}, ${professional.state}` : "N/A"),
       submittedDate: professional.user.createdAt,
       documents: [
         professional.ninImage ? { name: "NIN Document", url: professional.ninImage, verified: false } : null,
-        professional.cacImage ? { name: "CAC Certificate", url: professional.cacImage, verified: false } : null,
-        professional.faceImage ? { name: "Face Image", url: professional.faceImage, verified: false } : null,
+        professional.faceImage ? { name: "Selfie", url: professional.faceImage, verified: false } : null,
+        professional.proofOfAddress ? { name: "Proof of Address", url: professional.proofOfAddress, verified: false } : null,
       ].filter(Boolean),
     };
 

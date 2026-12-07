@@ -6,6 +6,7 @@ import { Search, Filter, ChevronDown } from "lucide-react"
 import ProviderPostCard from "@/components/provider-post-card"
 import { NIGERIAN_STATES } from "@/lib/constants/nigerian-states"
 import type { ProviderPost } from "@/types"
+import { AnimatedSelect } from "@/components/animated-select"
 
 export default function FeedsPage() {
   const [posts, setPosts] = useState<any[]>([])
@@ -75,7 +76,7 @@ export default function FeedsPage() {
           {/* Category */}
           <div>
             <h3 className="font-semibold mb-2">Category</h3>
-            <select
+            <AnimatedSelect
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="w-full px-3 py-2 border rounded-lg bg-background"
@@ -83,7 +84,7 @@ export default function FeedsPage() {
               {categories.map((cat) => (
                 <option key={cat}>{cat}</option>
               ))}
-            </select>
+            </AnimatedSelect>
           </div>
 
           {(selectedCategory !== "All") && (

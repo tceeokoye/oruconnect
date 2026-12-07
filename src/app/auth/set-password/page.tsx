@@ -1,31 +1,55 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useDispatch } from "react-redux";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import axios from "axios";
 import { Eye, EyeOff, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
-import Link from "next/link";
-import Image from "next/image"
-import LogoIcon from "@/assets/logo/Artboardwhite.svg"
-import LogoTextWhite from "@/assets/logo/ORUCONNECT WHITE.svg"
-import LogoTextColor from "@/assets/logo/ORUCONNECT.svg"
 import { motion } from "framer-motion";
+import { setToken, setUser } from "@/store/slices/auth-slice";
+import { getAuthRedirectPath } from "@/lib/auth-redirect";
+import { showRequestError } from "@/lib/request-error-modal";
 
 function SetPasswordForm() {
   const router = useRouter();
+  const dispatch = useDispatch();
   const searchParams = useSearchParams();
   const token = searchParams?.get("token");
 
+  const [accountRole, setAccountRole] = useState("");
+  const [lookupError, setLookupError] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [nextPath, setNextPath] = useState("/auth/login");
+
+  useEffect(() => {
+    if (!token) return;
+
+    let active = true;
+    fetch(`/api/auth/set-password?token=${encodeURIComponent(token)}`)
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "This setup link is invalid or expired.");
+        if (active) setAccountRole(result.role);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setLookupError(error instanceof Error ? error.message : "Could not verify this setup link.");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +57,11 @@ function SetPasswordForm() {
 
     if (!token) {
       setError("Invalid or missing invitation token. Please check your email link.");
+      return;
+    }
+
+    if (!accountRole) {
+      setError("Verify your setup link before creating a password.");
       return;
     }
 
@@ -49,13 +78,24 @@ function SetPasswordForm() {
     setLoading(true);
 
     try {
-      await axios.post("/api/auth/set-password", { token, password });
+      const response = await axios.post("/api/auth/set-password", { token, password });
+      const result = response.data;
+      const destination = result.token && result.user
+        ? getAuthRedirectPath(result.user.role)
+        : "/auth/login";
+
+      if (result.token && result.user) {
+        dispatch(setToken(result.token));
+        dispatch(setUser(result.user));
+      }
+
+      setNextPath(destination);
       setSuccess(true);
       setTimeout(() => {
-        router.push("/auth/login");
-      }, 3000);
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Failed to set up account.");
+        router.replace(destination);
+      }, 1200);
+    } catch (err: unknown) {
+      showRequestError(err, "Failed to set up account.");
       setLoading(false);
     }
   };
@@ -73,11 +113,13 @@ function SetPasswordForm() {
         <div className="space-y-2">
           <h2 className="text-2xl font-bold tracking-tight">Account Ready!</h2>
           <p className="text-muted-foreground">
-            Your password has been successfully configured. redirecting you to login...
+            {nextPath === "/auth/login"
+              ? "Your password has been set. Returning you to sign in..."
+              : "Your password has been set. Taking you to your account..."}
           </p>
         </div>
-        <Button variant="outline" className="w-full" onClick={() => router.push("/auth/login")}>
-          Go to Login Now
+        <Button variant="outline" className="w-full" onClick={() => router.replace(nextPath)}>
+          Continue
         </Button>
       </motion.div>
     );
@@ -86,13 +128,24 @@ function SetPasswordForm() {
   return (
     <div className="space-y-6">
       <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-bold tracking-tight">Setup Account</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Create your password</h1>
         <p className="text-muted-foreground">
-          Welcome to the OruConnect Admin Portal. Please set your password to continue.
+          Choose a password for your OruConnect account, then confirm it below.
         </p>
+        {accountRole && (
+          <p className="inline-flex rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
+            Account type: {accountRole === "PROFESSIONAL" || accountRole === "provider" ? "Service provider" : accountRole === "USER" || accountRole === "client" ? "Client" : "Administrator"}
+          </p>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4 shadow-sm border p-6 rounded-xl bg-card">
+        {lookupError && (
+          <Alert variant="destructive" className="bg-destructive/10 text-destructive border-none">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{lookupError}</AlertDescription>
+          </Alert>
+        )}
         {error && (
           <Alert variant="destructive" className="bg-destructive/10 text-destructive border-none">
             <AlertCircle className="h-4 w-4" />
@@ -131,11 +184,16 @@ function SetPasswordForm() {
           />
         </div>
 
-        <Button type="submit" className="w-full h-11" disabled={loading || !token}>
+        <Button type="submit" className="w-full h-11" disabled={loading || !token || !accountRole || !!lookupError}>
           {loading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               Configuring Account...
+            </>
+          ) : token && !accountRole && !lookupError ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Verifying setup link...
             </>
           ) : (
             "Save Password & Continue"
@@ -145,7 +203,7 @@ function SetPasswordForm() {
       
       {!token && (
         <p className="text-center text-sm text-muted-foreground mt-4">
-          Missing invitation token? Contact your Super Admin.
+          This setup link is missing its token. Return to sign up to request a new link.
         </p>
       )}
     </div>
@@ -156,17 +214,6 @@ export default function SetPasswordPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
       <div className="w-full max-w-md">
-        <Link href="/" className="flex items-center justify-center gap-2 mb-8">
-          <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold shrink-0">
-            <Image src={LogoIcon} alt="logo" height={40} width={30}/>
-          </div>
-          <div className="dark:hidden block">
-            <Image src={LogoTextColor} alt="OruConnect Logo" height={30} width={143.75}/>
-          </div>
-          <div className="hidden dark:block">
-            <Image src={LogoTextWhite} alt="OruConnect Logo" height={30} width={143.75}/>
-          </div>
-        </Link>
         <Suspense fallback={<div className="text-center text-muted-foreground"><Loader2 className="mx-auto h-8 w-8 animate-spin" />Loading secure setup...</div>}>
           <SetPasswordForm />
         </Suspense>

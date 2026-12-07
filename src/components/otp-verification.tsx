@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import axios from 'axios';
+import { showRequestError } from '@/lib/request-error-modal';
 
 interface OTPVerificationProps {
   email: string;
@@ -59,7 +60,7 @@ export function OTPVerification({ email, onVerified, onBackClick }: OTPVerificat
         onVerified(response.data);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid OTP. Please try again.');
+      showRequestError(err, 'Invalid OTP. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -86,7 +87,7 @@ export function OTPVerification({ email, onVerified, onBackClick }: OTPVerificat
         });
       }, 1000);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to resend OTP');
+      showRequestError(err, 'Failed to resend OTP');
     } finally {
       setResending(false);
     }
@@ -118,7 +119,7 @@ export function OTPVerification({ email, onVerified, onBackClick }: OTPVerificat
           animate={{ opacity: 1 }}
           className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2"
         >
-          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
+          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 shrink-0" />
           <p className="text-sm text-red-700">{error}</p>
         </motion.div>
       )}

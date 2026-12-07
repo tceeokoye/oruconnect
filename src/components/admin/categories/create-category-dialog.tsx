@@ -4,7 +4,8 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 import { Loader2, Plus, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -65,12 +66,12 @@ export function CreateCategoryDialog({ open, onOpenChange, onSuccess }: CreateCa
         throw new Error(data.message || "Failed to create category")
       }
 
-      toast.success("Category created successfully!")
+      showSuccessModal("Category created successfully!")
       form.reset()
       onSuccess()
       onOpenChange(false)
-    } catch (error: any) {
-      toast.error(error.message || "Something went wrong")
+    } catch (error) {
+      showRequestError(error, "Failed to create category")
     } finally {
       setIsLoading(false)
     }

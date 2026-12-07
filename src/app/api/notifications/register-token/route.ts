@@ -1,13 +1,13 @@
 import { type NextRequest, NextResponse } from "next/server";
 import connectToDB from "@/lib/db";
 import DeviceToken from "@/models/device-token";
-import { extractUserId } from "@/lib/validation";
+import { extractUserId } from "@/lib/request-auth";
 
 export async function POST(request: NextRequest) {
   try {
     await connectToDB();
 
-    const userId = extractUserId(request);
+    const userId = await extractUserId(request);
     if (!userId) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
 
     const { token, platform = 'web' } = await request.json();

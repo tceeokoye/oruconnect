@@ -8,6 +8,7 @@ import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
 import { Search, MapPin, Briefcase, Calendar, Filter, X, ChevronRight, Loader2, ArrowRight } from "lucide-react"
 import { NIGERIAN_STATES } from "@/lib/constants/nigerian-states"
+import { AnimatedSelect } from "@/components/animated-select"
 
 const JOB_CATEGORIES = [
   "IT & Development",
@@ -148,7 +149,7 @@ export default function JobsPage() {
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <label className="text-xs font-bold">State</label>
-                    <select
+                    <AnimatedSelect
                       value={selectedState}
                       onChange={(e) => {
                         setSelectedState(e.target.value)
@@ -160,13 +161,13 @@ export default function JobsPage() {
                       {Object.keys(NIGERIAN_STATES).map((state) => (
                         <option key={state} value={state}>{state}</option>
                       ))}
-                    </select>
+                    </AnimatedSelect>
                   </div>
 
                   {selectedState !== "All" && (
                     <div className="space-y-2">
                       <label className="text-xs font-bold">City/Area</label>
-                      <select
+                      <AnimatedSelect
                         value={selectedCity}
                         onChange={(e) => setSelectedCity(e.target.value)}
                         className="w-full bg-muted border-none rounded-lg p-2.5 text-sm focus:ring-1 focus:ring-primary"
@@ -175,7 +176,7 @@ export default function JobsPage() {
                         {cities.map((city) => (
                           <option key={city} value={city}>{city}</option>
                         ))}
-                      </select>
+                      </AnimatedSelect>
                     </div>
                   )}
                 </div>
@@ -228,7 +229,7 @@ export default function JobsPage() {
 
                         <div className="space-y-4">
                            <h3 className="font-black text-sm uppercase">Location</h3>
-                           <select 
+                           <AnimatedSelect 
                               value={selectedState}
                               onChange={e => {
                                 setSelectedState(e.target.value)
@@ -238,17 +239,17 @@ export default function JobsPage() {
                            >
                              <option value="All">All States</option>
                              {Object.keys(NIGERIAN_STATES).map(s => <option key={s} value={s}>{s}</option>)}
-                           </select>
+                           </AnimatedSelect>
 
                            {selectedState !== "All" && (
-                             <select 
+                             <AnimatedSelect 
                                 value={selectedCity}
                                 onChange={e => setSelectedCity(e.target.value)}
                                 className="w-full bg-muted p-4 rounded-xl text-lg font-bold"
                              >
                                 <option value="All">All Cities</option>
                                 {cities.map(c => <option key={c} value={c}>{c}</option>)}
-                             </select>
+                             </AnimatedSelect>
                            )}
                         </div>
                      </div>

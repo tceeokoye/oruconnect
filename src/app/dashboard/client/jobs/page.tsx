@@ -1,11 +1,20 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { Fragment, useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { Plus, MessageCircle, FileText, CheckCircle } from "lucide-react"
+import { Plus, FileText, CheckCircle, Eye, MoreVertical, Pencil } from "lucide-react"
 import Link from "next/link"
 import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../../../../components/ui/dropdown-menu"
 
 export default function ClientJobsPage() {
   const [filterStatus, setFilterStatus] = useState<string>("all")
@@ -42,13 +51,13 @@ export default function ClientJobsPage() {
 
       const data = await res.json()
       if (res.ok) {
-        toast.success("Proposal accepted! Job is now in progress.")
+        showSuccessModal("Proposal accepted! Job is now in progress.")
         fetchJobs()
       } else {
-        toast.error(data.message || "Failed to accept proposal")
+        await showResponseError(res, data.message || "Failed to accept proposal")
       }
     } catch (error) {
-      toast.error("An error occurred")
+      showRequestError(error, "Failed to accept proposal")
     }
   }
 
@@ -62,214 +71,191 @@ export default function ClientJobsPage() {
 
       const data = await res.json()
       if (res.ok) {
-        toast.success("Job completed and funds released to provider!")
+        showSuccessModal("Job completed and funds released to provider!")
         fetchJobs()
       } else {
-        toast.error(data.message || "Failed to complete job")
+        await showResponseError(res, data.message || "Failed to complete job")
       }
     } catch (error) {
-      toast.error("An error occurred")
+      showRequestError(error, "Failed to complete job")
     }
   }
 
   const filteredJobs = jobs.filter((j) => filterStatus === "all" || j.status === filterStatus)
 
   return (
-    <div className="min-h-screen bg-background w-full">
-      <div className="w-full px-4 py-12 space-y-6">
-        {/* Header */}
+    <div className="min-h-screen w-full bg-background">
+      <div className="w-full space-y-6 px-4 py-8 md:px-8 md:py-12">
         <motion.div
-          className="flex items-center justify-between"
+          className="flex flex-wrap items-center justify-between gap-4"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
         >
           <div>
             <h1 className="text-3xl font-bold">My Jobs</h1>
-            <p className="text-muted-foreground mt-1">Track and manage all your service requests</p>
+            <p className="mt-1 text-muted-foreground">Track and manage all your service requests</p>
           </div>
           <Link
             href="/dashboard/client/post-job"
-            className="px-5 py-2.5 bg-primary text-primary-foreground rounded-full font-semibold hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/20 transition-all flex items-center gap-2"
+            className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition hover:bg-primary/90"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="h-4 w-4" />
             Post New Job
           </Link>
         </motion.div>
 
-        {/* Filters */}
-        <motion.div className="flex gap-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          {["all", "open", "in_progress", "completed", "closed"].map((status) => (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {["all", "open", "accepted", "in_progress", "completed", "closed"].map((status) => (
             <button
               key={status}
               onClick={() => setFilterStatus(status)}
-              className={`px-5 py-2 rounded-full text-sm font-semibold transition-all ${
-                filterStatus === status 
-                  ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" 
-                  : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${
+                filterStatus === status
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:text-foreground"
               }`}
             >
-              {status === "all" ? "All" : status.replace(/_/g, " ")}
+              {status === "all" ? "All jobs" : status.replace(/_/g, " ")}
             </button>
           ))}
-        </motion.div>
+        </div>
 
-        {/* Jobs List */}
         {loading ? (
           <div className="flex justify-center py-20">
-            <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          </div>
+        ) : filteredJobs.length ? (
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
+            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+              <thead className="bg-primary text-xs uppercase tracking-wide text-primary-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-4">Job</th>
+                  <th scope="col" className="px-4 py-4">Category</th>
+                  <th scope="col" className="px-4 py-4">Budget</th>
+                  <th scope="col" className="px-4 py-4">Timeline</th>
+                  <th scope="col" className="px-4 py-4">Status</th>
+                  <th scope="col" className="px-4 py-4">Posted</th>
+                  <th scope="col" className="w-14 px-4 py-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredJobs.map((job) => {
+                  const proposals = job.proposals || []
+                  const isExpanded = expandedJobId === job.id
+                  return (
+                    <Fragment key={job.id}>
+                      <tr className="transition-colors hover:bg-primary/5">
+                        <td className="max-w-[280px] px-4 py-3">
+                          <Link href={`/dashboard/client/jobs/${job.id}`} className="block truncate font-semibold hover:text-primary">
+                            {job.title}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">{job.category}</td>
+                        <td className="whitespace-nowrap px-4 py-3 font-medium">₦{Number(job.budget || 0).toLocaleString()}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{job.timeline}</td>
+                        <td className="px-4 py-3">
+                          <span className="inline-flex whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-semibold capitalize">
+                            {job.status.replace(/_/g, " ")}
+                          </span>
+                          {job.status === "open" && proposals.length > 0 && (
+                            <span className="ml-2 whitespace-nowrap text-xs text-primary">{proposals.length} proposals</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                          {new Date(job.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="hover:bg-primary/10 hover:text-primary"
+                                aria-label={`Actions for ${job.title}`}
+                              >
+                                <MoreVertical className="h-5 w-5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem asChild>
+                                <Link href={`/dashboard/client/jobs/${job.id}`}>
+                                  <Eye />
+                                  View full details
+                                </Link>
+                              </DropdownMenuItem>
+                              {job.status === "open" && (
+                                <DropdownMenuItem asChild>
+                                  <Link href={`/dashboard/client/jobs/${job.id}/edit`}>
+                                    <Pencil />
+                                    Update job
+                                  </Link>
+                                </DropdownMenuItem>
+                              )}
+                              {proposals.length > 0 && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onSelect={() => setExpandedJobId(isExpanded ? null : job.id)}>
+                                    <FileText />
+                                    {isExpanded ? "Hide proposals" : `View proposals (${proposals.length})`}
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                              {job.status === "in_progress" && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onSelect={() => void handleCompleteJob(job.id)}>
+                                    <CheckCircle />
+                                    Mark complete
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr>
+                          <td colSpan={7} className="bg-muted/20 px-6 py-5">
+                            <div className="space-y-3">
+                              {proposals.map((proposal: any) => (
+                                <div key={proposal.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-4">
+                                  <div>
+                                    <p className="font-semibold">
+                                      {proposal.provider?.firstName} {proposal.provider?.lastName}
+                                    </p>
+                                    <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{proposal.jobDescription}</p>
+                                  </div>
+                                  <div className="flex items-center gap-4">
+                                    <span className="text-sm font-semibold">₦{Number(proposal.budget || 0).toLocaleString()}</span>
+                                    {proposal.status === "pending" && job.status === "open" && (
+                                      <Button size="sm" onClick={() => void handleAcceptProposal(proposal.id)}>
+                                        Accept proposal
+                                      </Button>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         ) : (
-          <motion.div
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-            variants={{ hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.1 } } }}
-            initial="hidden"
-            animate="visible"
-          >
-            {filteredJobs.map((job) => {
-              const statusColors: Record<string, string> = {
-                open: "bg-yellow-500/10 text-yellow-600",
-                accepted: "bg-blue-500/10 text-blue-600",
-                in_progress: "bg-purple-500/10 text-purple-600",
-                completed: "bg-green-500/10 text-green-600",
-              }
-
-              const hasProposals = job.proposals && job.proposals.length > 0;
-
-              return (
-                <motion.div
-                  key={job.id}
-                  whileHover={{ y: -4 }}
-                  className="bg-card border border-border/50 rounded-2xl p-6 space-y-5 shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden group"
-                >
-                  {/* Decorative glowing gradient behind card content */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  
-                  <div className="relative flex flex-col h-full z-10">
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-bold text-xl group-hover:text-primary transition-colors">{job.title}</h3>
-                        <span className="text-xs font-bold px-3 py-1 bg-primary/10 text-primary rounded-full">
-                          {job.category}
-                        </span>
-                      </div>
-                      <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{job.description}</p>
-
-                      <div className="flex flex-wrap gap-4 mt-4">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Original Budget</p>
-                          <p className="font-medium">₦{job.budget?.toLocaleString()}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Timeline</p>
-                          <p className="font-medium">{job.timeline}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Posted Date</p>
-                          <p className="font-medium">{new Date(job.createdAt).toLocaleDateString()}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex flex-col items-end shrink-0 gap-2">
-                      <div className={`text-[11px] font-bold px-3 py-1.5 rounded-full uppercase tracking-wider ${statusColors[job.status] || ""}`}>
-                        {job.status.replace(/_/g, " ")}
-                      </div>
-                      {hasProposals && job.status === "open" && (
-                        <div className="flex items-center gap-1.5 text-xs text-primary font-bold bg-primary/5 px-3 py-1.5 rounded-full">
-                          <span className="relative flex h-2 w-2">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
-                          </span>
-                          {job.proposals.length} Proposal(s)
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-auto pt-4 relative z-10">
-                    {job.status === "open" && (
-                    <div className="border-t border-border pt-4">
-                      <Button 
-                        variant={hasProposals ? "default" : "outline"}
-                        className="w-full justify-between"
-                        disabled={!hasProposals}
-                        onClick={() => setExpandedJobId(expandedJobId === job.id ? null : job.id)}
-                      >
-                        <span className="flex items-center gap-2">
-                          <FileText className="w-4 h-4" />
-                          {hasProposals ? `View Proposals (${job.proposals.length})` : "No Proposals Yet"}
-                        </span>
-                      </Button>
-
-                      {expandedJobId === job.id && (
-                        <div className="mt-4 space-y-3 pl-4 border-l-2 border-primary/20">
-                          {job.proposals.map((proposal: any) => (
-                            <div key={proposal.id} className="bg-muted rounded-md p-4 space-y-2">
-                              <div className="flex justify-between items-start">
-                                <div>
-                                  <p className="font-semibold text-sm">
-                                    Provider: {proposal.provider?.firstName} {proposal.provider?.lastName}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                                    "{proposal.jobDescription}"
-                                  </p>
-                                </div>
-                                <div className="text-right">
-                                  <p className="font-semibold text-sm">₦{proposal.budget?.toLocaleString()}</p>
-                                  <p className="text-xs text-muted-foreground">{proposal.timeframe}</p>
-                                </div>
-                              </div>
-                              <div className="flex justify-end gap-2 pt-2">
-                                <Button variant="outline" size="sm" className="h-8">
-                                  <MessageCircle className="w-3 h-3 mr-2" /> Message
-                                </Button>
-                                {proposal.status === "pending" && (
-                                  <Button 
-                                    size="sm" 
-                                    className="h-8"
-                                    onClick={() => handleAcceptProposal(proposal.id)}
-                                  >
-                                    <CheckCircle className="w-3 h-3 mr-2" /> Accept
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {job.status === "in_progress" && (
-                    <div className="border-t border-border pt-4 flex gap-2">
-                      <Button variant="outline" className="flex-1">
-                        <MessageCircle className="w-4 h-4 mr-2" />
-                        Chat
-                      </Button>
-                      <Button className="flex-1" onClick={() => handleCompleteJob(job.id)}>
-                        <CheckCircle className="w-4 h-4 mr-2" />
-                        Mark Complete
-                      </Button>
-                    </div>
-                  )}
-                  </div>
-                </motion.div>
-              )
-            })}
-
-            {filteredJobs.length === 0 && (
-              <div className="text-center py-12">
-                <p className="text-muted-foreground mb-4">No jobs found in this category.</p>
-                <Link
-                  href="/dashboard/client/post-job"
-                  className="text-primary font-semibold hover:underline inline-flex items-center gap-2"
-                >
-                  <Plus className="w-4 h-4" />
-                  Post your first job
-                </Link>
-              </div>
+          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+            <p className="font-semibold">{filterStatus === "all" ? "You have not posted a job yet." : "No jobs found in this status."}</p>
+            <p className="mt-2 text-sm text-muted-foreground">Your job requests and their progress will appear here.</p>
+            {filterStatus === "all" && (
+              <Link href="/dashboard/client/post-job" className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:bg-primary/90">
+                <Plus className="h-4 w-4" />
+                Post your first job
+              </Link>
             )}
-          </motion.div>
+          </div>
         )}
       </div>
     </div>

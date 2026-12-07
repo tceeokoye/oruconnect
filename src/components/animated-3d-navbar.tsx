@@ -2,9 +2,11 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X, Home, Briefcase, MessageSquare, HelpCircle, LogOut, Settings } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import LogoTextWhite from '@/assets/logo/ORUCONNECT WHITE.svg';
 
 interface NavItem {
   label: string;
@@ -78,20 +80,7 @@ export function AnimatedNavbar() {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
-            <motion.div
-              className="w-10 h-10 bg-gradient-to-br from-purple-500 to-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-lg"
-              animate={{
-                rotateX: [0, 360],
-              }}
-              transition={{
-                duration: 3,
-                repeat: Infinity,
-                ease: 'linear',
-              }}
-            >
-              O
-            </motion.div>
-            <span className="text-white font-bold text-xl">OruConnect</span>
+            <Image src={LogoTextWhite} alt="OruConnect" width={153} height={20} />
           </motion.div>
 
           {/* Desktop Navigation */}

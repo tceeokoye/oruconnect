@@ -4,6 +4,8 @@ import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { motion } from "framer-motion"
 import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError, showResponseError } from "@/lib/request-error-modal"
 import Link from "next/link"
 import { Mail, ArrowRight, Loader2 } from "lucide-react"
 
@@ -43,17 +45,17 @@ function VerifyEmailForm() {
 
       if (response.ok) {
         setStep("verified")
-        toast.success("Email verified successfully!")
+        showSuccessModal("Email verified successfully!")
         setTimeout(() => {
           router.push("/auth/login")
         }, 2000)
       } else {
         setStep("error")
-        toast.error(result.message || "Verification failed")
+        await showResponseError(response, result.message || "Verification failed")
       }
     } catch (error) {
       setStep("error")
-      toast.error("An error occurred. Please try again.")
+      showRequestError(error, "Verification failed. Please try again.")
     } finally {
       setIsLoading(false)
     }
@@ -70,13 +72,13 @@ function VerifyEmailForm() {
 
       if (response.ok) {
         setResendCooldown(60)
-        toast.success("Verification code sent! Check your email.")
+        showSuccessModal("Verification code sent! Check your email.")
         setCode("")
       } else {
-        toast.error("Failed to resend code. Please try again.")
+        await showResponseError(response, "Failed to resend code. Please try again.")
       }
     } catch (error) {
-      toast.error("An error occurred. Please try again.")
+      showRequestError(error, "Failed to resend code. Please try again.")
     } finally {
       setIsLoading(false)
     }

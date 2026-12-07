@@ -4,6 +4,8 @@ import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
 import { Loader2, CheckCircle, XCircle } from "lucide-react"
 import { toast } from "sonner"
+import { showSuccessModal } from "@/components/success-modal"
+import { showRequestError } from "@/lib/request-error-modal"
 import axios from "axios"
 import { Button } from "@/components/ui/button"
 import { SkeletonTable } from "@/components/ui/skeleton-table"
@@ -34,10 +36,10 @@ export default function AdminWithdrawalsPage() {
     setProcessingId(transactionId)
     try {
       await axios.post("/api/admin/withdrawals", { transactionId, action })
-      toast.success(`Withdrawal ${action}d successfully`)
+      showSuccessModal(`Withdrawal ${action}d successfully`)
       fetchWithdrawals()
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || `Failed to ${action} withdrawal`)
+    } catch (error) {
+      showRequestError(error, `Failed to ${action} withdrawal`)
     } finally {
       setProcessingId(null)
     }

@@ -1,23 +1,23 @@
 import { type NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { prisma } from "@/lib/prisma";
+import connectToDB from "@/lib/db";
+import User from "@/models/user";
+import { normalizeRole } from "@/lib/roles";
+import { notifySuccessfulLogin } from "@/lib/login-alert";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { email, password } = body;
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
 
     if (!email || !password) {
       return NextResponse.json({ success: false, message: "Email and password are required" }, { status: 400 });
     }
 
-    const user = await prisma.user.findUnique({ 
-      where: { email },
-      include: {
-        professional: true
-      }
-    });
+    const mongoose = await connectToDB();
+    const user = await User.findOne({ email }).lean();
 
     if (!user) {
       return NextResponse.json({ success: false, message: "Invalid email or password" }, { status: 401 });
@@ -28,11 +28,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: "Invalid email or password" }, { status: 401 });
     }
 
+    if (user.verificationCode) {
+      return NextResponse.json(
+        { success: false, message: "Verify your email and finish account setup before signing in." },
+        { status: 403 },
+      );
+    }
+
+    const professional = user.role === "PROFESSIONAL" || user.role === "provider"
+      ? await mongoose.connection.collection("professionals").findOne(
+          { userId: user._id },
+          { projection: { isVerified: 1, faceImage: 1, profileImage: 1 } },
+        )
+      : null;
+
+    const role = normalizeRole(user.role)
+    const tokenVersion = await notifySuccessfulLogin({
+      userId: user._id.toString(),
+      email: user.email,
+      name: user.name,
+      baseUrl: process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin,
+    });
+
     const jwtSecret: string = process.env.JWT_SECRET || "secret";
     const tokenPayload = {
-      userId: user.id,
+      userId: user._id.toString(),
       email: user.email,
-      role: user.role,
+      role,
+      tokenVersion,
     };
 
     const token = jwt.sign(tokenPayload, jwtSecret, { expiresIn: (process.env.JWT_EXPIRY || "7d") as any });
@@ -42,12 +65,12 @@ export async function POST(request: NextRequest) {
         success: true,
         token,
         user: {
-          id: user.id,
+          id: user._id.toString(),
           email: user.email,
           name: user.name,
-          role: user.role,
-          verified: user.professional?.isVerified || false,
-          profileImage: user.profileImage || user.professional?.faceImage || user.professional?.profileImage || null,
+          role,
+          verified: professional?.isVerified || user.verified || false,
+          profileImage: user.profileImage || professional?.faceImage || professional?.profileImage || null,
         },
       },
       { status: 200 }

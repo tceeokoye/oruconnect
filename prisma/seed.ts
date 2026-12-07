@@ -8,10 +8,8 @@ async function main() {
 
   // 1. Create Default Categories
   const categoriesUrl = [
-    { name: 'Electrical', slug: 'electrical', description: 'All electrical repairs and installations' },
     { name: 'Plumbing', slug: 'plumbing', description: 'Pipes, leaks, and water systems' },
-    { name: 'Cleaning', slug: 'cleaning', description: 'Home, office, and deep cleaning' },
-    { name: 'Carpentry', slug: 'carpentry', description: 'Woodworking, furniture, and structural repairs' },
+    { name: 'Electrical', slug: 'electrical', description: 'All electrical repairs and installations' },
   ];
 
   for (const cat of categoriesUrl) {

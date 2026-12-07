@@ -3,6 +3,8 @@ import mongoose, { Schema, model, models } from "mongoose";
 const NotificationPreferenceSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, unique: true },
+    emailEnabled: { type: Boolean, default: true },
+    pushEnabled: { type: Boolean, default: true },
     emailNotifications: {
       order: { type: Boolean, default: true },
       message: { type: Boolean, default: true },
@@ -31,6 +33,7 @@ const NotificationPreferenceSchema = new Schema(
       system: { type: Boolean, default: true },
       jobUpdate: { type: Boolean, default: true },
       rating: { type: Boolean, default: true },
+      marketing: { type: Boolean, default: false },
     },
     notificationFrequency: {
       type: String,
